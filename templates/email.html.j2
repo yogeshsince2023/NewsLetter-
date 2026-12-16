@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{ b.subject }}</title></head>
+<body style="margin:0;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#1c1c1c;">
+<span style="display:none;max-height:0;overflow:hidden;">{{ b.hook[:110] }}</span>
+<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 10px;">
+<table width="620" cellpadding="0" cellspacing="0" style="max-width:620px;background:#fffdf8;border:1px solid #e2dccd;">
+<tr><td style="padding:28px 32px 8px;">
+  <div style="font:700 12px Arial,sans-serif;letter-spacing:2px;color:#b3541e;">HOOK BRIEF · {{ date|upper }}</div>
+  <div style="font-size:30px;line-height:1.2;font-weight:bold;margin-top:10px;">{{ b.subject }}</div>
+  {% if b.hook %}<p style="font-size:18px;line-height:1.55;margin:16px 0 4px;">{{ b.hook }}</p>{% endif %}
+</td></tr>
+{% for s in b.sections %}
+<tr><td style="padding:22px 32px 0;">
+  <div style="font:700 13px Arial,sans-serif;letter-spacing:1.5px;color:#fff;background:#1c1c1c;display:inline-block;padding:4px 10px;">{{ s.title|upper }}</div>
+</td></tr>
+{% for it in s['items'] %}
+<tr><td style="padding:16px 32px 0;">
+  <div style="font-size:21px;line-height:1.25;font-weight:bold;">
+    {% if it.mood == 'good' %}🟢 {% elif it.mood == 'bad' %}🔴 {% endif %}{{ it.headline }}</div>
+  {% if it.hook %}<div style="font-style:italic;color:#b3541e;margin-top:4px;">{{ it.hook }}</div>{% endif %}
+  <p style="font-size:16px;line-height:1.6;margin:8px 0;">{{ it.body }}</p>
+  {% if it.why %}<p style="font-size:15px;line-height:1.5;margin:6px 0;padding-left:10px;border-left:3px solid #b3541e;"><b>Why it matters:</b> {{ it.why }}</p>{% endif %}
+  <div style="font:13px Arial,sans-serif;color:#777;">{{ it.source }}{% if it.url %} · <a href="{{ it.url }}" style="color:#b3541e;">Read more →</a>{% endif %}</div>
+</td></tr>
+{% endfor %}
+{% endfor %}
+<tr><td style="padding:28px 32px;">
+  {% if b.closer %}<p style="font-size:16px;font-style:italic;border-top:1px solid #e2dccd;padding-top:16px;">{{ b.closer }}</p>{% endif %}
+</td></tr>
+</table></td></tr></table></body></html>

@@ -1,0 +1,32 @@
+name: Hook Brief
+on:
+  schedule:
+    - cron: "30 2 * * *"   # 08:00 IST
+  workflow_dispatch:
+    inputs:
+      dry_run: {description: "Dry run", type: choice, default: "false", options: ["false", "true"]}
+permissions:
+  contents: write
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip}
+      - run: pip install -r requirements.txt
+      - name: Run
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL || 'openai/gpt-oss-20b' }}
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
+          NEWSLETTER_LABEL: ${{ vars.NEWSLETTER_LABEL }}
+        run: python main.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+      - name: Save history
+        run: |
+          git config user.name "Hook Brief Bot"; git config user.email "actions@github.com"
+          git add data/sent.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "chore: update history [skip ci]" && git push)

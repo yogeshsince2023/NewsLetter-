@@ -1,0 +1,101 @@
+"""Ask Groq to write the hook-style brief. Links always come from our data, never the model."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+
+from groq import Groq
+
+from src.collect import Item
+
+log = logging.getLogger(__name__)
+SECTIONS = {
+    "ai": "AI",
+    "hardware": "Hardware",
+    "software": "Software",
+    "world": "Around the World",
+}
+
+SYSTEM = """You write "Hook Brief", a daily email for a curious tech reader. Voice: smart friend, \
+punchy, a little witty, never clickbait-lies. Every fact must come from the provided items only.
+
+Return ONLY JSON:
+{"subject": "<max 70 chars, curiosity-driven, names the day's best story, no emoji spam>",
+ "hook": "<2-3 sentence opener teasing the biggest stories like a cliffhanger>",
+ "sections": [{"key": "ai|hardware|software|world", "items": [
+    {"id": <item id>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity gap>",
+     "body": "<2-3 sentences: what happened>", "why": "<1 sentence: why the reader should care>",
+     "mood": "good|bad|neutral"}]}],
+ "closer": "<one witty sentence to end the email>"}
+
+Rules: 2-4 items per section, skip sections with nothing good. Pick the most important/interesting, \
+not the most numerous. Items with source type newsletter may contain several stories: pick the best \
+one and place it in the section that fits. Bad news is fine, report it plainly; do not sensationalise. \
+Never invent numbers, quotes or names."""
+
+
+def _payload(items: list[Item]) -> str:
+    return json.dumps(
+        [{"id": i.id, "section": i.section, "source": i.source, "title": i.title, "text": i.text[:1200 if i.section == "newsletter" else 400]} for i in items],
+        ensure_ascii=False,
+    )
+
+
+def parse_brief(raw: str, items: list[Item]) -> dict:
+    """Validate model JSON against our items; drop unknown ids."""
+    data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
+    by_id = {i.id: i for i in items}
+    seen, sections = set(), []
+    for s in data.get("sections", []):
+        if s.get("key") not in SECTIONS:
+            continue
+        out = []
+        for it in s.get("items", []):
+            src = by_id.get(it.get("id"))
+            if not src or src.id in seen or not it.get("headline") or not it.get("body"):
+                continue
+            seen.add(src.id)
+            mood = it.get("mood") if it.get("mood") in ("good", "bad", "neutral") else "neutral"
+            out.append({**{k: str(it.get(k, "")) for k in ("headline", "hook", "body", "why")},
+                        "mood": mood, "url": src.url, "source": src.source})
+        if out:
+            sections.append({"key": s["key"], "title": SECTIONS[s["key"]], "items": out})
+    if not sections:
+        raise ValueError("model returned no usable stories")
+    return {"subject": str(data.get("subject", ""))[:90], "hook": str(data.get("hook", "")),
+            "closer": str(data.get("closer", "")), "sections": sections,
+            "used_urls": [x["url"] for s in sections for x in s["items"] if x["url"]],
+            "used_ids": sorted(seen)}
+
+
+def fallback_brief(items: list[Item]) -> dict:
+    """No LLM available: excerpts only."""
+    secs = []
+    for key, title in SECTIONS.items():
+        its = [i for i in items if i.section == key][:3]
+        if its:
+            secs.append({"key": key, "title": title, "items": [
+                {"headline": i.title, "hook": "", "body": i.text[:240], "why": "", "mood": "neutral",
+                 "url": i.url, "source": i.source} for i in its]})
+    return {"subject": "Hook Brief — today's top tech and world stories", "hook": "", "closer": "",
+            "sections": secs, "used_urls": [x["url"] for s in secs for x in s["items"]], "used_ids": []}
+
+
+def write_brief(items: list[Item]) -> dict:
+    key = os.environ.get("GROQ_API_KEY")
+    if not key:
+        log.warning("GROQ_API_KEY missing: using excerpt fallback")
+        return fallback_brief(items)
+    client = Groq(api_key=key)
+    model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+    for attempt in range(2):
+        try:
+            r = client.chat.completions.create(
+                model=model, temperature=0.7,
+                messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": _payload(items)}],
+            )
+            return parse_brief(r.choices[0].message.content, items)
+        except Exception as exc:
+            log.warning("brief attempt %d failed: %s", attempt + 1, exc)
+    return fallback_brief(items)
