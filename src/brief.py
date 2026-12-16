@@ -5,6 +5,7 @@ import json
 import logging
 import os
 
+import requests
 from groq import Groq
 
 from src.collect import Item
@@ -82,20 +83,36 @@ def fallback_brief(items: list[Item]) -> dict:
             "sections": secs, "used_urls": [x["url"] for s in secs for x in s["items"]], "used_ids": []}
 
 
-def write_brief(items: list[Item]) -> dict:
+def _chat_complete(messages: list[dict[str, str]]) -> str:
+    base_url = os.environ.get("LLM_BASE_URL", "").strip()
+    model = os.environ.get("LLM_MODEL") or os.environ.get("GROQ_MODEL") or "openai/gpt-oss-20b"
+    if base_url:
+        api_key = os.environ.get("LLM_API_KEY") or os.environ.get("GROQ_API_KEY") or "local"
+        r = requests.post(
+            f"{base_url.rstrip('/')}/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={"model": model, "temperature": 0.7, "messages": messages},
+            timeout=120,
+        )
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"]
+
     key = os.environ.get("GROQ_API_KEY")
     if not key:
-        log.warning("GROQ_API_KEY missing: using excerpt fallback")
-        return fallback_brief(items)
+        raise RuntimeError("GROQ_API_KEY missing")
     client = Groq(api_key=key)
-    model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+    r = client.chat.completions.create(model=model, temperature=0.7, messages=messages)
+    return r.choices[0].message.content
+
+
+def write_brief(items: list[Item]) -> dict:
+    if not (os.environ.get("LLM_BASE_URL", "").strip() or os.environ.get("GROQ_API_KEY")):
+        log.warning("GROQ_API_KEY and LLM_BASE_URL missing: using excerpt fallback")
+        return fallback_brief(items)
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": _payload(items)}]
     for attempt in range(2):
         try:
-            r = client.chat.completions.create(
-                model=model, temperature=0.7,
-                messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": _payload(items)}],
-            )
-            return parse_brief(r.choices[0].message.content, items)
+            return parse_brief(_chat_complete(messages), items)
         except Exception as exc:
             log.warning("brief attempt %d failed: %s", attempt + 1, exc)
     return fallback_brief(items)

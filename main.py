@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -39,7 +40,7 @@ def main() -> int:
     logging.basicConfig(level=logging.DEBUG if a.debug else logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("main")
 
-    from src import brief, collect, mailer, render  # after .env so keys are visible
+    from src import brief, collect, mailer, render, subscribers  # after .env so keys are visible
 
     seen = load_seen()
     items = collect.collect(seen_urls=set(seen))
@@ -57,7 +58,10 @@ def main() -> int:
         out.write_text(html, encoding="utf-8")
         log.info("subject: %s\npreview saved: %s", b["subject"], out)
         return 0
-    if not mailer.send(html, b["subject"] or f"Hook Brief — {date}"):
+    owner = [r.strip() for r in os.environ.get("EMAIL_RECIPIENT", "").replace(";", ",").split(",") if r.strip()]
+    recipients = list(dict.fromkeys(owner + subscribers.load()))
+    log.info("%d recipient(s)", len(recipients))
+    if not mailer.send(html, b["subject"] or f"Hook Brief — {date}", recipients):
         return 1
     save_seen(seen, b["used_urls"])
     collect.mark_read([i.imap_uid for i in items if i.id in set(b["used_ids"]) and i.imap_uid])

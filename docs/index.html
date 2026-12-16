@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hook Brief: tech and world news you'll actually open</title>
+<style>
+body{margin:0;background:#f4f1ea;font-family:Georgia,serif;color:#1c1c1c;display:grid;place-items:center;min-height:100vh}
+main{max-width:520px;padding:32px;background:#fffdf8;border:1px solid #e2dccd;margin:20px}
+small{font:700 12px Arial,sans-serif;letter-spacing:2px;color:#b3541e}
+h1{font-size:32px;line-height:1.15;margin:10px 0}
+form{display:flex;gap:8px;margin-top:20px}
+input{flex:1;padding:12px;font-size:16px;border:1px solid #bbb}
+button{padding:12px 18px;font-size:16px;background:#1c1c1c;color:#fff;border:0;cursor:pointer}
+#msg{margin-top:12px;font:14px Arial,sans-serif}
+</style></head>
+<body><main>
+<small>HOOK BRIEF</small>
+<h1>The day's AI, hardware, software and world news. With a hook.</h1>
+<p>One short email a day. Good news, bad news, no boring.</p>
+<form id="f"><input id="email" type="email" required placeholder="you@example.com" autocomplete="email"><button>Subscribe</button></form>
+<div id="msg"></div>
+</main>
+<script>
+// Fill these from your Google Form (see README): the form's formResponse URL and the entry ids.
+const FORM_ACTION = "https://docs.google.com/forms/d/e/FORM_ID/formResponse";
+const ENTRY_EMAIL = "entry.111", ENTRY_ACTION = "entry.222";
+document.getElementById("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = new URLSearchParams({[ENTRY_EMAIL]: email.value.trim(), [ENTRY_ACTION]: "subscribe"});
+  try {
+    await fetch(FORM_ACTION, {method: "POST", mode: "no-cors", body}); // no-cors: response is opaque, assume ok
+    msg.textContent = "You're in. First issue lands tomorrow."; e.target.reset();
+  } catch { msg.textContent = "Something broke. Try again."; }
+});
+</script></body></html>
