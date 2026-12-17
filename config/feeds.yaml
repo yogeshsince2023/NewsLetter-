@@ -11,7 +11,6 @@ feeds:
   - {url: "https://www.anandtech.com/rss/", name: "AnandTech", section: hardware}
   - {url: "https://www.tomshardware.com/feeds/all", name: "Tom's Hardware", section: hardware}
   - {url: "https://arstechnica.com/gadgets/feed/", name: "Ars Technica Gadgets", section: hardware}
-  - {url: "https://news.ycombinator.com/rss", name: "Hacker News", section: software}
   - {url: "https://github.blog/feed/", name: "GitHub Blog", section: software}
   - {url: "https://www.infoq.com/feed/", name: "InfoQ", section: software}
   - {url: "https://feeds.bbci.co.uk/news/world/rss.xml", name: "BBC World", section: world}
