@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import logging
 import os
-import re
+from bs4 import BeautifulSoup
 import smtplib
 import time
 from html import escape
 from urllib.parse import quote
 from email.mime.multipart import MIMEMultipart
+from email.mime.image import MIMEImage
 from email.mime.text import MIMEText
 
 log = logging.getLogger(__name__)
@@ -21,20 +22,38 @@ def _unsub_url(addr: str) -> str:
     return tpl.replace("{email}", quote(addr)) if tpl else ""
 
 
-def _build(html: str, subject: str, sender: str, addr: str) -> MIMEMultipart:
+def _build(html: str, subject: str, sender: str, addr: str,
+           images: dict[str, tuple[str, bytes]] | None = None) -> MIMEMultipart:
     unsub = _unsub_url(addr)
     html = html.replace(UNSUB_TOKEN, escape(unsub) if unsub else "#")
     msg = MIMEMultipart("alternative")
     msg["Subject"], msg["From"], msg["To"] = subject, f"Hook Brief <{sender}>", addr
     if unsub:
         msg["List-Unsubscribe"] = f"<{unsub}>"
-    plain = re.sub(r"<[^>]+>", "", re.sub(r"<style.*?</style>", "", html, flags=re.S))
-    msg.attach(MIMEText(re.sub(r"\n\s*\n+", "\n\n", plain).strip(), "plain", "utf-8"))
-    msg.attach(MIMEText(html, "html", "utf-8"))
+    doc = BeautifulSoup(html, "html.parser")
+    for hidden in doc.select("head, style, #preheader"):
+        hidden.decompose()
+    for link in doc.select("a[href]"):
+        if not link.find_parent("h2") and not link.find("img"):
+            link.append(f" ({link['href']})")
+    for heading in doc.select("h1, h2, h3, p"):
+        heading.replace_with(heading.get_text(" ", strip=True) + "\n")
+    plain = "\n".join(doc.stripped_strings)
+    msg.attach(MIMEText(plain, "plain", "utf-8"))
+    rich = MIMEMultipart("related") if images else msg
+    rich.attach(MIMEText(html, "html", "utf-8"))
+    if images:
+        for cid, (mime, data) in images.items():
+            part = MIMEImage(data, _subtype=mime.split("/")[1])
+            part["Content-ID"] = f"<{cid}>"
+            part["Content-Disposition"] = "inline"
+            rich.attach(part)
+        msg.attach(rich)
     return msg
 
 
-def send(html: str, subject: str, recipients: list[str]) -> bool:
+def send(html: str, subject: str, recipients: list[str],
+         images: dict[str, tuple[str, bytes]] | None = None) -> bool:
     """One mail per recipient (own unsubscribe link, no address leaks). True if at least one went out."""
     sender, pw = os.environ.get("EMAIL_SENDER", ""), os.environ.get("EMAIL_PASSWORD", "")
     if not (sender and pw and recipients):
@@ -48,7 +67,7 @@ def send(html: str, subject: str, recipients: list[str]) -> bool:
                 s.starttls()
                 s.login(sender, pw)
                 for addr in todo:
-                    s.sendmail(sender, [addr], _build(html, subject, sender, addr).as_string())
+                    s.sendmail(sender, [addr], _build(html, subject, sender, addr, images).as_string())
                     sent += 1
             break
         except smtplib.SMTPAuthenticationError:

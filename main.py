@@ -40,7 +40,7 @@ def main() -> int:
     logging.basicConfig(level=logging.DEBUG if a.debug else logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("main")
 
-    from src import brief, collect, mailer, render, subscribers  # after .env so keys are visible
+    from src import brief, collect, mailer, photos, render, subscribers  # after .env so keys are visible
 
     seen = load_seen()
     items = collect.collect(seen_urls=set(seen))
@@ -50,7 +50,11 @@ def main() -> int:
     log.info("collected %d items", len(items))
     b = brief.write_brief(items)
     date = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%d %b %Y").lstrip("0")
-    html = render.render(b, date)
+    if not b["sections"]:
+        log.warning("no usable stories: not sending")
+        return 0
+    images = photos.prepare(b, collect.publisher_hosts(), preview=a.dry_run)
+    html = render.render(b, date, preview=a.dry_run)
 
     if a.dry_run:
         out = Path(f"data/preview_{datetime.now():%Y-%m-%d}.html")
@@ -61,7 +65,7 @@ def main() -> int:
     owner = [r.strip() for r in os.environ.get("EMAIL_RECIPIENT", "").replace(";", ",").split(",") if r.strip()]
     recipients = list(dict.fromkeys(owner + subscribers.load()))
     log.info("%d recipient(s)", len(recipients))
-    if not mailer.send(html, b["subject"] or f"Hook Brief — {date}", recipients):
+    if not mailer.send(html, b["subject"] or f"Hook Brief — {date}", recipients, images):
         return 1
     save_seen(seen, b["used_urls"])
     collect.mark_read([i.imap_uid for i in items if i.id in set(b["used_ids"]) and i.imap_uid])

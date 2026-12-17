@@ -47,7 +47,7 @@ def test_local_api_write_brief(monkeypatch):
 
     b = brief.write_brief(ITEMS)
     assert b["subject"] == "Local test"
-    assert b["used_urls"] == ["http://a"]
+    assert b["used_urls"] == ["http://a", "http://b"]
     assert post.call_args.args[0] == "http://localhost:11434/v1/chat/completions"
     assert post.call_args.kwargs["json"]["model"] == "qwen3:4b"
 
@@ -65,3 +65,107 @@ def test_unsubscribe_link_per_recipient(monkeypatch):
     monkeypatch.setenv("UNSUBSCRIBE_URL", "https://f/?e={email}&a=unsub")
     m = _build("<a href='%%UNSUB%%'>u</a>", "s", "me@x.com", "a+b@x.com")
     assert "a%2Bb%40x.com" in m.as_string() and m["List-Unsubscribe"]
+
+
+def test_issue_and_plain_text_links(monkeypatch):
+    from src.mailer import _build
+    from src.render import render
+
+    monkeypatch.setenv("UNSUBSCRIBE_URL", "https://f/?e={email}&a=unsub")
+    b = fallback_brief(ITEMS + [Item(2, "C & D", "https://c", "S", "ai", "extra")])
+    b["hook"] = "One introduction"
+    html = render(b, "1 Jan 2027")
+    assert "Quick hits" in html and "3 stories" in html and "C &amp; D" in html
+    msg = _build(html, "Test", "me@x.com", "a+b@x.com")
+    plain = msg.get_payload(0).get_payload(decode=True).decode()
+    assert plain.count("One introduction") == 1
+    assert "C & D" in plain and "https://c" in plain and "http://a" in plain
+    assert "https://f/?e=a%2Bb%40x.com&a=unsub" in plain
+    assert "%%UNSUB%%" not in render(b, "1 Jan 2027", preview=True)
+
+
+def test_single_story_without_optional_fields(monkeypatch):
+    from src.render import render
+
+    monkeypatch.delenv("UNSUBSCRIBE_URL", raising=False)
+    b = fallback_brief([Item(0, "<Headline>", "", "Source", "ai", "Only story")])
+    html = render(b, "1 Jan 2027")
+    assert "1 story" in html and "&lt;Headline&gt;" in html
+    assert "Quick hits" not in html and "Unsubscribe" not in html
+    assert "Only story" in html and 'href=""' not in html
+
+
+def test_quiz_requires_both_parts_and_escapes_text():
+    from src.render import render
+
+    b = fallback_brief(ITEMS)
+    b["question"] = "What happened?"
+    assert "Take a guess" not in render(b, "Today")
+    b["answer"] = "A & B"
+    html = render(b, "Today")
+    assert html.index("What happened?") < html.index("text b") < html.index("A &amp; B")
+    assert "<img " not in html
+
+
+def test_inline_photos_and_offline_preview(monkeypatch):
+    from pathlib import Path
+    from src import mailer, photos, render
+
+    image = Path("docs/mars.jpg").read_bytes()
+    calls = []
+
+    def read(url, kind, limit):
+        calls.append(url)
+        if kind == "text/html":
+            return b'<meta property="og:image" content="/photo.jpg">'
+        return image if url.endswith("/photo.jpg") else b"invalid"
+
+    monkeypatch.setattr(photos, "_read", read)
+    for preview in (True, False):
+        b = fallback_brief([Item(1, "Title", "https://techcrunch.com/post", "Site", "ai",
+                                 "Text", image="https://techcrunch.com/bad.jpg")])
+        result = photos.prepare(b, {"techcrunch.com"}, preview=preview)
+        html = render.render(b, "Today", preview=preview)
+        assert calls[-3:] == ["https://techcrunch.com/bad.jpg", "https://techcrunch.com/post",
+                              "https://techcrunch.com/photo.jpg"]
+        if preview:
+            assert not result and "data:image/jpeg;base64," in html
+        else:
+            assert "cid:feature-0@hookbrief" in html and "data:image" not in html
+            msg = mailer._build(html, "Title", "a@example.com", "b@example.com", result)
+            parts = [p for p in msg.walk() if p.get_content_maintype() == "image"]
+            assert len(parts) == 1 and parts[0].get_payload(decode=True) == image
+            assert parts[0]["Content-ID"] == "<feature-0@hookbrief>"
+            assert parts[0].get_content_disposition() == "inline"
+
+
+def test_photo_rejects_unknown_hosts_and_keeps_story(monkeypatch):
+    from src import photos, render
+    calls = []
+    monkeypatch.setattr(photos, "_read", lambda *args: calls.append(args))
+    b = fallback_brief([Item(1, "News", "https://other.example/post", "Site", "ai",
+                             "No photo", image="https://other.example/file")])
+    assert not photos.prepare(b, {"techcrunch.com"}, preview=False)
+    html = render.render(b, "Today")
+    assert not calls and "<img " not in html and "No photo" in html
+
+
+def test_short_model_issue_gets_distinct_feed_stories(monkeypatch):
+    from src import brief
+
+    items = [Item(n, f"Story {n}", f"https://news/{n}", "Source", list(brief.SECTIONS)[n % 4], "text")
+             for n in range(14)]
+    items.insert(1, Item(20, "Duplicate", "https://news/0", "Source", "ai", "text"))
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setattr(brief, "_chat_complete", lambda _: json.dumps({"sections": [
+        {"key": "ai", "items": [{"id": 0, "headline": "Lead", "body": "Lead copy"}]}]}))
+    for result in (brief.write_brief(items), brief.fallback_brief(items)):
+        assert len(result["sections"]) == 4
+        assert len(result["used_ids"]) == len(set(result["used_urls"])) == 10
+        assert sum(len(s["items"]) for s in result["sections"]) == 10
+        assert 20 not in result["used_ids"]
+
+
+def test_sparse_edition_does_not_pad_with_mail():
+    mail = Item(20, "Private mail", "https://mail", "Sender", "newsletter", "private text")
+    assert fallback_brief(ITEMS + [mail])["used_ids"] == [0, 1]

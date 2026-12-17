@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.header import decode_header, make_header
 from email.utils import parseaddr, parsedate_to_datetime
+from urllib.parse import urlsplit
 
 import feedparser
 import requests
@@ -56,6 +57,12 @@ def _extract_image(entry, raw_html: str) -> str:
             if u.startswith(("http://", "https://")) and img.get("width") != "1" and img.get("height") != "1":
                 return u
     return ""
+
+
+def publisher_hosts(cfg_path: str = "config/feeds.yaml") -> set[str]:
+    with open(cfg_path, encoding="utf-8") as config:
+        feeds = yaml.safe_load(config)["feeds"]
+    return {urlsplit(feed["url"]).hostname for feed in feeds}
 
 
 def collect_rss(cfg: dict) -> list[Item]:

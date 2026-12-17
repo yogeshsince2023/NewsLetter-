@@ -1,206 +1,106 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>{{ b.subject }}</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ b.subject or 'Hook Brief' }}</title>
+  <style>
+    a:hover {text-decoration:underline !important}
+    @media(max-width:600px){
+      .page{padding:0 !important}
+      .paper{padding:22px 18px !important}
+      .brand{font-size:30px !important}
+      .headline{font-size:29px !important}
+      .meta{font-size:11px !important;letter-spacing:0 !important}
+      .photo{max-height:270px !important}
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;-webkit-font-smoothing:antialiased;">
-  <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ b.hook[:110] }}</span>
-  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
-    <tr>
-      <td align="center" style="padding:24px 12px;">
-        <table width="620" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;">
-
-          <!-- Date row -->
-          <tr>
-            <td align="center" style="padding:0 0 12px;font-size:12px;font-weight:600;letter-spacing:0.6px;color:#6b7280;">
-              {{ date|upper }}
-            </td>
-          </tr>
-
-          <!-- Masthead Card (High-contrast white + blue accent) -->
-          <tr>
-            <td style="background-color:#ffffff;border:1px solid #e5e7eb;border-top:4px solid #2563eb;border-radius:14px;padding:24px 28px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-size:13px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#111827;">
-                    <span style="color:#2563eb;">&#9679;</span> HOOK BRIEF
-                  </td>
-                  <td align="right" style="font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#6b7280;">
-                    DAILY TECH BRIEFING
-                  </td>
-                </tr>
-              </table>
-              <h1 style="margin:12px 0 0;font-size:25px;line-height:1.25;font-weight:800;color:#0f172a;letter-spacing:-0.3px;">
-                {{ b.subject }}
-              </h1>
-            </td>
-          </tr>
-
-          <!-- Intro & In Today's Issue -->
-          <tr>
-            <td style="padding-top:14px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e5e7eb;border-radius:14px;">
-                <tr>
-                  <td style="padding:22px 26px;">
-                    {% if b.hook %}
-                    <p style="margin:0 0 18px;font-size:15.5px;line-height:1.62;color:#374151;">
-                      {{ b.hook }}
-                    </p>
-                    {% endif %}
-                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#6b7280;margin-bottom:10px;">
-                      IN TODAY'S ISSUE
-                    </div>
-                    {% for s in b.sections %}
-                    {% if s['items'] %}
-                    <div style="margin-top:8px;font-size:14.5px;line-height:1.45;font-weight:700;color:#111827;">
-                      <span style="color:#2563eb;margin-right:6px;">{{ "%02d"|format(loop.index) }}</span>
-                      {{ s['items'][0].headline }}
-                    </div>
-                    {% endif %}
-                    {% endfor %}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Numbered Featured Story Cards (Top Story per Section) -->
-          {% for s in b.sections %}
-          {% if s['items'] %}
-          {% set it = s['items'][0] %}
-          <tr>
-            <td style="padding-top:14px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden;">
-                <tr>
-                  <td style="padding:22px 26px 0;">
-                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#2563eb;">
-                      {{ "%02d"|format(loop.index) }} <span style="color:#9ca3af;">/</span> {{ s.title|upper }}
-                      {% if it.mood == 'good' %} &middot; <span style="color:#15803d;">Positive</span>{% elif it.mood == 'bad' %} &middot; <span style="color:#b91c1c;">Alert</span>{% endif %}
-                    </div>
-                    <h2 style="margin:10px 0 0;font-size:21px;line-height:1.3;font-weight:800;color:#0f172a;">
-                      {{ it.headline }}
-                    </h2>
-                  </td>
-                </tr>
-                {% if it.image %}
-                <tr>
-                  <td style="padding:16px 26px 0;">
-                    <img src="{{ it.image }}" alt="{{ it.headline }}" style="display:block;width:100%;max-height:260px;object-fit:cover;border-radius:10px;">
-                    <div style="margin-top:6px;font-size:11.5px;color:#6b7280;">Source: {{ it.source }}</div>
-                  </td>
-                </tr>
-                {% endif %}
-                <tr>
-                  <td style="padding:14px 26px 22px;">
-                    {% if not it.image %}
-                    <div style="margin-bottom:8px;font-size:11.5px;font-weight:600;color:#6b7280;">Source: {{ it.source }}</div>
-                    {% endif %}
-                    {% if it.hook %}
-                    <p style="margin:0 0 10px;font-size:14.5px;line-height:1.52;font-weight:600;color:#1e40af;">
-                      {{ it.hook }}
-                    </p>
-                    {% endif %}
-                    <p style="margin:0;font-size:15px;line-height:1.62;color:#374151;">
-                      {{ it.body }}
-                    </p>
-                    {% if it.why %}
-                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;">
-                      <tr>
-                        <td style="border-left:3px solid #2563eb;padding:4px 0 4px 14px;">
-                          <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#2563eb;margin-bottom:4px;">
-                            WHY IT MATTERS
-                          </div>
-                          <div style="font-size:14px;line-height:1.55;color:#1f2937;">
-                            {{ it.why }}
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
-                    {% endif %}
-                    {% if it.url %}
-                    <div style="margin-top:14px;">
-                      <a href="{{ it.url }}" style="font-size:13.5px;font-weight:700;color:#2563eb;text-decoration:none;">
-                        Read full story &rarr;
-                      </a>
-                    </div>
-                    {% endif %}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+{% set sections = b.sections|selectattr('items')|list %}
+{% set stories = sections|map(attribute='items')|sum(start=[]) %}
+{% set blue = '#214fc1' %}
+{% set label = 'font:bold 12px/1.5 Courier New,monospace;letter-spacing:1.2px;text-transform:uppercase;color:' ~ blue ~ ';' %}
+{% set quiz = b.question and b.answer %}
+{% macro source(it) %}
+  {% if it.url %}
+    <a href="{{ it.url }}" style="color:{{ blue }};font:bold 15px/1.6 Arial,sans-serif;text-decoration:underline">{{ it.link_text or ('Read at ' ~ it.source if it.source else 'Read the story') }} &rarr;</a>
+  {% else %}<span style="font-size:14px;color:#506079">{{ it.source }}</span>{% endif %}
+{% endmacro %}
+<body style="margin:0;background:#eaf0f8;color:#11213c;font:16px/1.6 Arial,sans-serif">
+  <div id="preheader" style="display:none;max-height:0;overflow:hidden;mso-hide:all">{{ (b.hook or (stories[0].body if stories else ''))|truncate(120) }}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+    <tr><td align="center" class="page" style="padding:24px 8px">
+      <!--[if mso]><table width="688" role="presentation"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:688px;background:#ffffff;border-top:6px solid {{ blue }}">
+        <tr><td class="paper" align="left" style="padding:26px 36px;overflow-wrap:anywhere">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-bottom:2px solid #11213c">
+            <tr>
+              <td style="padding-bottom:18px"><h1 class="brand" style="margin:0;font:bold 44px/1.1 Georgia,serif;letter-spacing:-2px">Hook <i style="color:{{ blue }}">Brief</i></h1></td>
+              <td class="meta" align="right" style="padding-bottom:18px;{{ label }}">{{ date }}<br><span style="color:#506079">{{ stories|length }} {{ 'story' if stories|length == 1 else 'stories' }}</span></td>
+            </tr>
+          </table>
+          {% if b.hook %}
+            <p style="margin:20px 0 0;font:18px/1.5 Georgia,serif">{{ b.hook }}</p>
           {% endif %}
-          {% endfor %}
-
-          <!-- Quick Hits (All Additional Stories Across Sections) -->
-          {% set ns = namespace(has_more=false) %}
-          {% for s in b.sections %}
-            {% if s['items']|length > 1 %}{% set ns.has_more = true %}{% endif %}
-          {% endfor %}
-          {% if ns.has_more %}
-          <tr>
-            <td style="padding-top:14px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e5e7eb;border-radius:14px;">
-                <tr>
-                  <td style="padding:22px 26px;">
-                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#2563eb;margin-bottom:14px;">
-                      {{ "%02d"|format(b.sections|length + 1) }} <span style="color:#9ca3af;">/</span> QUICK HITS
-                    </div>
-                    {% for s in b.sections %}
-                      {% for it in s['items'][1:] %}
-                      <p style="margin:0 0 14px;font-size:14.5px;line-height:1.58;color:#374151;">
-                        <strong style="color:#0f172a;">[{{ s.title }}] {{ it.headline }}.</strong>
-                        {{ it.body }}
-                        {% if it.url %}
-                        <a href="{{ it.url }}" style="color:#2563eb;text-decoration:none;font-weight:600;">Read more &rarr;</a>
-                        {% endif %}
-                      </p>
-                      {% endfor %}
-                    {% endfor %}
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          {% endif %}
-
-          <!-- Closing Thought -->
-          {% if b.closer %}
-          <tr>
-            <td style="padding-top:14px;">
-              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #e5e7eb;border-radius:14px;">
-                <tr>
-                  <td style="padding:20px 26px;">
-                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#64748b;margin-bottom:6px;">
-                      CLOSING THOUGHT
-                    </div>
-                    <p style="margin:0;font-size:15px;line-height:1.58;color:#1e293b;">
-                      {{ b.closer }}
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          {% endif %}
-
-          <!-- Footer -->
-          <tr>
-            <td align="center" style="padding:22px 16px 12px;font-size:12px;line-height:1.7;color:#6b7280;">
-              Sent daily at 08:00 IST by <strong style="color:#111827;">HOOK BRIEF</strong><br>
-              {% if subscribe_url %}
-              <a href="{{ subscribe_url }}" style="color:#2563eb;text-decoration:none;font-weight:600;">Subscribe</a>
-              &nbsp;&middot;&nbsp;
+          {% for s in sections %}
+            {% set it = s['items'][0] %}
+            <div style="margin-top:{{ 24 if loop.first else 32 }}px;{% if not loop.first %}border-top:2px solid #11213c;padding-top:26px{% endif %}">
+              <div style="{{ label }}"><span style="background:#ffdf68;padding:4px 7px;color:#11213c">{{ '%02d'|format(loop.index) }}</span> &nbsp; {{ s.title }}</div>
+              <h2 class="headline" style="margin:12px 0 16px;font:bold {{ 39 if loop.first else 33 }}px/1.09 Arial,sans-serif;letter-spacing:-1.2px;text-wrap:balance">
+                {% if it.url %}<a href="{{ it.url }}" style="color:#11213c;text-decoration:none">{{ it.headline }}</a>{% else %}{{ it.headline }}{% endif %}
+              </h2>
+              {% if it.image %}
+                {% if it.url %}<a href="{{ it.url }}">{% endif %}
+                <img class="photo" src="{{ it.image }}" width="616" alt="{{ it.alt or it.headline }}" style="display:block;width:100%;max-width:616px;height:auto;max-height:350px;object-fit:cover;border-radius:8px">
+                {% if it.url %}</a>{% endif %}
+                <div style="margin:6px 0 16px;font:12px/1.5 Arial,sans-serif;color:#52627a">{{ it.caption or it.source }}</div>
               {% endif %}
-              <a href="%%UNSUB%%" style="color:#6b7280;text-decoration:underline;">Unsubscribe</a>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
+              {% if it.hook and it.hook not in [it.headline,it.body,b.hook] %}
+                <p style="margin:0 0 9px;font:bold 19px/1.35 Arial,sans-serif;color:{{ blue }}">{{ it.hook }}</p>
+              {% endif %}
+              <p style="margin:0 0 14px;font:17px/1.58 Arial,sans-serif;color:#273852">{{ it.body }}</p>
+              {% if it.why %}
+                <p style="margin:15px 0;padding:14px 17px;background:#eef5ff;border-left:4px solid {{ blue }};font:16px/1.5 Arial,sans-serif"><strong style="color:{{ blue }}">Why it matters</strong> &nbsp;{{ it.why }}</p>
+              {% endif %}
+              {{ source(it) }}
+            </div>
+            {% if loop.first and quiz %}
+              <div style="margin-top:28px;padding:20px 22px;border-radius:9px;background:#11213c;color:white">
+                <div style="{{ label }}color:#ffdf68">Take a guess</div>
+                <p style="margin:7px 0;font:bold 21px/1.3 Georgia,serif">{{ b.question }}</p>
+                <div style="font-size:14px;color:#d2e0ff">Answer at the end &darr;</div>
+              </div>
+            {% endif %}
+          {% endfor %}
+          {% if stories|length > sections|length %}
+            <h2 style="margin:30px 0 0;border-top:2px solid #11213c;padding-top:20px;font:bold 28px Georgia,serif">Quick hits</h2>
+            {% for s in sections %}
+              {% for it in s['items'][1:] %}
+                <div style="padding:15px 0;border-bottom:1px solid #d7dfe8">
+                  <div style="{{ label }}">{{ it.category or s.title }}</div>
+                  <h3 style="margin:4px 0;font:bold 19px/1.3 Arial,sans-serif">{{ it.headline }}</h3>
+                  <p style="margin:0 0 5px;font-size:16px">{{ it.body }}</p>
+                  {{ source(it) }}
+                </div>
+              {% endfor %}
+            {% endfor %}
+          {% endif %}
+          {% if quiz %}
+            <div style="margin-top:24px;padding:17px 20px;background:#fff6ce;border-radius:8px">
+              <div style="{{ label }}color:#11213c">The answer</div>
+              <p style="margin:5px 0 0">{{ b.answer }}</p>
+            </div>
+          {% endif %}
+          {% if b.closer %}<p style="margin:24px 0 0;font:italic 20px/1.45 Georgia,serif">{{ b.closer }}</p>{% endif %}
+          <div style="margin-top:28px;border-top:2px solid #11213c;padding-top:16px;color:#52627a;font:13px/1.8 Arial,sans-serif">
+            <strong>HOOK BRIEF</strong> &nbsp;&middot;&nbsp; Daily at 8 AM IST<br>
+            {% if subscribe_url %}<a href="{{ subscribe_url }}" style="color:{{ blue }}">Subscribe</a>{% endif %}
+            {% if unsubscribe_url %} &nbsp; <a href="{{ unsubscribe_url }}" style="color:#52627a">Unsubscribe</a>{% endif %}
+          </div>
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
   </table>
 </body>
 </html>

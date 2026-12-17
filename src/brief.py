@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from itertools import zip_longest
 
 import requests
 from groq import Groq
@@ -11,6 +12,7 @@ from groq import Groq
 from src.collect import Item
 
 log = logging.getLogger(__name__)
+TARGET = 10
 SECTIONS = {
     "ai": "AI",
     "hardware": "Hardware",
@@ -23,23 +25,44 @@ Voice: sharp, punchy, witty, zero fluff, never clickbait-lies. Every fact must c
 
 Return ONLY JSON:
 {"subject": "<max 70 chars, curiosity-driven, names the day's biggest tech story>",
- "hook": "<2-3 punchy sentences: open with a sharp hook and punchline teasing the day's biggest tech stories>",
+ "hook": "<open with a vivid situation, odd detail or unlikely contrast from the reporting. Write to one reader. 30 words max>",
+ "question": "<a short guessable question about a specific fact in a selected story, or empty>",
+ "answer": "<reveal the fact and name the source in one sentence, or empty>",
  "sections": [{"key": "ai|hardware|software|world", "items": [
-    {"id": <item id>, "rating": <1-10>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity hook or punchline>",
-     "body": "<2-3 sentences: what happened>", "why": "<1 sentence: why it matters>",
-     "mood": "good|bad|neutral"}]}],
- "closer": "<one sharp, witty punchline to close the newsletter>"}
+    {"id": <item id>, "rating": <1-10>, "headline": "<max 75 chars, active verb, concrete stakes>", "hook": "<for each section lead, a surprising fact or question answered by the body, max 15 words>",
+     "body": "<what changed, 2 sentences for section leads, 1 for others>", "why": "<one specific consequence for readers or empty string if unclear>",
+     "link_text": "<short specific invitation to read the source, no promises of video or extras>", "mood": "good|bad|neutral"}]}],
+ "closer": "<invite a reply with one specific choice or tradeoff from the stories>"}
 
-Rules: Score each candidate 1-10 for real-world impact and reader interest; include ONLY stories \
-rated 6 or higher (3-5 best per section), ordered highest rating first, and skip weak sections. \
+Rules: Aim for 10 different stories across all four sections when available. Choose one strong \
+feature per section plus shorter reads, ordered highest rating first. Skip duplicates. \
+Lead with the subject story. Prefer a photo when stories are equally strong. Cover each event once. \
+Avoid generic teasers and repeating the headline in the body or hook. Reserve the quiz answer \
+for the end. Use only an explicit fact from the supplied text. Omit both quiz fields if unsure. \
 Items with source type newsletter may contain several stories: pick the best one and place it in \
 the section that fits. Bad news is fine, report it plainly; do not sensationalise. Never invent \
 numbers, quotes or names."""
 
 
+def _balanced(items: list[Item]) -> list[Item]:
+    """Interleave topics so a busy feed cannot take all the available slots."""
+    groups = {}
+    urls, titles = set(), set()
+    for item in items:
+        title = " ".join(item.title.casefold().split())
+        url = item.url.split("#")[0]
+        if not title or title in titles or (url and url in urls):
+            continue
+        titles.add(title)
+        urls.add(url)
+        groups.setdefault(item.section, []).append(item)
+    return [i for row in zip_longest(*groups.values()) for i in row if i]
+
+
 def _payload(items: list[Item]) -> str:
     return json.dumps(
-        [{"id": i.id, "section": i.section, "source": i.source, "title": i.title, "text": i.text[:1000 if i.section == "newsletter" else 280]} for i in items[:30]],
+        [{"id": i.id, "section": i.section, "source": i.source, "title": i.title,
+          "has_photo": bool(i.image), "text": i.text[:1000 if i.section == "newsletter" else 400]} for i in items[:30]],
         ensure_ascii=False,
     )
 
@@ -65,7 +88,8 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
                 rating = max(1, min(10, int(it.get("rating", 7))))
             except (TypeError, ValueError):
                 rating = 7
-            out.append({**{k: str(it.get(k, "")) for k in ("headline", "hook", "body", "why")},
+            out.append({**{k: str(it.get(k) or "") for k in ("headline", "hook", "body", "why")},
+                        "link_text": (str(it.get("link_text") or "").strip() + " · " + src.source) if it.get("link_text") else "",
                         "mood": mood, "rating": rating, "url": src.url, "source": src.source, "image": src.image})
         if out:
             out.sort(key=lambda x: x["rating"], reverse=True)
@@ -73,7 +97,8 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
     if not sections:
         raise ValueError("model returned no usable stories")
     return {"subject": str(data.get("subject", ""))[:90], "hook": str(data.get("hook", "")),
-            "closer": str(data.get("closer", "")), "sections": sections,
+            "question": str(data.get("question") or "").strip(), "answer": str(data.get("answer") or "").strip(),
+            "closer": str(data.get("closer") or ""), "sections": sections,
             "used_urls": [x["url"] for s in sections for x in s["items"] if x["url"]],
             "used_ids": sorted(seen)}
 
@@ -90,16 +115,32 @@ def _trim_words(text: str, limit: int = 240) -> str:
 
 
 def fallback_brief(items: list[Item]) -> dict:
-    """No LLM available: top-ranked excerpts only."""
-    secs = []
-    for key, title in SECTIONS.items():
-        its = sorted((i for i in items if i.section == key), key=_fallback_score, reverse=True)[:5]
-        if its:
-            secs.append({"key": key, "title": title, "items": [
-                {"headline": i.title, "hook": "", "body": _trim_words(i.text), "why": "", "mood": "neutral",
-                 "url": i.url, "source": i.source, "image": i.image} for i in its]})
-    return {"subject": "Hook Brief — today's top tech stories", "hook": "", "closer": "",
-            "sections": secs, "used_urls": [x["url"] for s in secs for x in s["items"]], "used_ids": []}
+    """No LLM available: use the same selection budget for source excerpts."""
+    return _complete({"subject": "Hook Brief — today's top tech stories", "hook": "", "closer": "",
+                      "sections": [], "used_urls": [], "used_ids": []}, items)
+
+
+def _complete(brief: dict, items: list[Item]) -> dict:
+    """Top up short editions with attributable RSS excerpts, never private mail."""
+    groups = {s["key"]: s for s in brief["sections"]}
+    used = set(brief["used_ids"])
+    candidates = [i for i in items if i.section in SECTIONS and i.id not in used
+                  and i.text.strip() and i.url not in brief["used_urls"]]
+    for item in _balanced(sorted(candidates, key=_fallback_score, reverse=True)):
+        if len(used) >= TARGET:
+            break
+        if item.section not in groups:
+            section = {"key": item.section, "title": SECTIONS[item.section], "items": []}
+            brief["sections"].append(section)
+            groups[item.section] = section
+        group = groups[item.section]["items"]
+        group.append({"headline": item.title, "hook": "", "body": _trim_words(item.text, 160 if group else 240),
+                      "why": "", "mood": "neutral", "url": item.url, "source": item.source, "image": item.image})
+        used.add(item.id)
+        if item.url:
+            brief["used_urls"].append(item.url)
+    brief["used_ids"] = sorted(used)
+    return brief
 
 
 def _chat_complete(messages: list[dict[str, str]]) -> str:
@@ -132,13 +173,14 @@ def _chat_complete(messages: list[dict[str, str]]) -> str:
 
 
 def write_brief(items: list[Item]) -> dict:
+    items = _balanced(items)
     if not (os.environ.get("LLM_BASE_URL", "").strip() or os.environ.get("GROQ_API_KEY")):
         log.warning("GROQ_API_KEY and LLM_BASE_URL missing: using excerpt fallback")
         return fallback_brief(items)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": _payload(items)}]
     for attempt in range(2):
         try:
-            return parse_brief(_chat_complete(messages), items)
+            return _complete(parse_brief(_chat_complete(messages), items[:30]), items)
         except Exception as exc:
             log.warning("brief attempt %d failed: %s", attempt + 1, exc)
     return fallback_brief(items)
