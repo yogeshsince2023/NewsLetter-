@@ -1,31 +1,160 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{ b.subject }}</title></head>
-<body style="margin:0;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#1c1c1c;">
-<span style="display:none;max-height:0;overflow:hidden;">{{ b.hook[:110] }}</span>
-<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 10px;">
-<table width="620" cellpadding="0" cellspacing="0" style="max-width:620px;background:#fffdf8;border:1px solid #e2dccd;">
-<tr><td style="padding:28px 32px 8px;">
-  <div style="font:700 12px Arial,sans-serif;letter-spacing:2px;color:#b3541e;">HOOK BRIEF · {{ date|upper }}</div>
-  <div style="font-size:30px;line-height:1.2;font-weight:bold;margin-top:10px;">{{ b.subject }}</div>
-  {% if b.hook %}<p style="font-size:18px;line-height:1.55;margin:16px 0 4px;">{{ b.hook }}</p>{% endif %}
-</td></tr>
-{% for s in b.sections %}
-<tr><td style="padding:22px 32px 0;">
-  <div style="font:700 13px Arial,sans-serif;letter-spacing:1.5px;color:#fff;background:#1c1c1c;display:inline-block;padding:4px 10px;">{{ s.title|upper }}</div>
-</td></tr>
-{% for it in s['items'] %}
-<tr><td style="padding:16px 32px 0;">
-  <div style="font-size:21px;line-height:1.25;font-weight:bold;">
-    {% if it.mood == 'good' %}🟢 {% elif it.mood == 'bad' %}🔴 {% endif %}{{ it.headline }}</div>
-  {% if it.hook %}<div style="font-style:italic;color:#b3541e;margin-top:4px;">{{ it.hook }}</div>{% endif %}
-  <p style="font-size:16px;line-height:1.6;margin:8px 0;">{{ it.body }}</p>
-  {% if it.why %}<p style="font-size:15px;line-height:1.5;margin:6px 0;padding-left:10px;border-left:3px solid #b3541e;"><b>Why it matters:</b> {{ it.why }}</p>{% endif %}
-  <div style="font:13px Arial,sans-serif;color:#777;">{{ it.source }}{% if it.url %} · <a href="{{ it.url }}" style="color:#b3541e;">Read more →</a>{% endif %}</div>
-</td></tr>
-{% endfor %}
-{% endfor %}
-<tr><td style="padding:28px 32px;">
-  {% if b.closer %}<p style="font-size:16px;font-style:italic;border-top:1px solid #e2dccd;padding-top:16px;">{{ b.closer }}</p>{% endif %}
-  <p style="font:12px Arial,sans-serif;color:#999;">You get this because you subscribed. <a href="%%UNSUB%%" style="color:#999;">Unsubscribe</a></p>
-</td></tr>
-</table></td></tr></table></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>{{ b.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f2efe9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a1d24;-webkit-font-smoothing:antialiased;">
+  <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ b.hook[:110] }}</span>
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f2efe9;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;background-color:#ffffff;border:1px solid #e4dfd5;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(20,24,33,0.06);">
+
+          <!-- Top Accent Bar -->
+          <tr>
+            <td style="height:5px;background:linear-gradient(90deg,#c2591b,#e08e36);background-color:#c2591b;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Masthead Header -->
+          <tr>
+            <td style="background-color:#151922;padding:28px 32px 26px;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#f0a85b;">
+                    HOOK BRIEF
+                  </td>
+                  <td align="right" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:#9aa3b2;">
+                    {{ date|upper }}
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:12px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.22;font-weight:700;color:#ffffff;">
+                {{ b.subject }}
+              </h1>
+              {% if b.hook %}
+              <p style="margin:14px 0 0;font-size:16px;line-height:1.58;color:#d6dce6;">
+                {{ b.hook }}
+              </p>
+              {% endif %}
+            </td>
+          </tr>
+
+          <!-- Sections -->
+          {% for s in b.sections %}
+          <tr>
+            <td style="padding:26px 28px 6px;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-bottom:8px;border-bottom:2px solid #151922;">
+                    <span style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:#151922;">
+                      {{ s.title|upper }}
+                    </span>
+                  </td>
+                  <td align="right" style="padding-bottom:8px;border-bottom:2px solid #e4dfd5;font-size:11px;font-weight:600;color:#7a8291;">
+                    {{ s['items']|length }} {{ 'story' if s['items']|length == 1 else 'stories' }}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          {% for it in s['items'] %}
+          <tr>
+            <td style="padding:12px 28px 4px;">
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#fcfbf8;border:1px solid #eae5dc;border-radius:10px;">
+                <tr>
+                  <td style="padding:18px 20px;">
+                    <!-- Meta Row: Source + Mood Badge -->
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">
+                      <tr>
+                        <td style="font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#6b7280;">
+                          {{ it.source }}
+                        </td>
+                        <td align="right">
+                          {% if it.mood == 'good' %}
+                          <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:#e6f6ec;color:#166534;font-size:10px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">Positive</span>
+                          {% elif it.mood == 'bad' %}
+                          <span style="display:inline-block;padding:2px 8px;border-radius:999px;background-color:#fdecec;color:#991b1b;font-size:10px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;">Alert</span>
+                          {% endif %}
+                        </td>
+                      </tr>
+                    </table>
+
+                    <!-- Headline -->
+                    <h2 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:20px;line-height:1.3;font-weight:700;color:#151922;">
+                      {{ it.headline }}
+                    </h2>
+
+                    <!-- Hook -->
+                    {% if it.hook %}
+                    <p style="margin:6px 0 0;font-size:14px;line-height:1.45;font-style:italic;color:#b85218;">
+                      {{ it.hook }}
+                    </p>
+                    {% endif %}
+
+                    <!-- Body -->
+                    <p style="margin:10px 0 0;font-size:15px;line-height:1.62;color:#2c313c;">
+                      {{ it.body }}
+                    </p>
+
+                    <!-- Why it matters -->
+                    {% if it.why %}
+                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
+                      <tr>
+                        <td style="background-color:#fdf6ee;border-left:3px solid #c2591b;padding:9px 12px;border-radius:0 6px 6px 0;font-size:14px;line-height:1.5;color:#3d352e;">
+                          <strong style="color:#9a3f0c;">Why it matters:</strong> {{ it.why }}
+                        </td>
+                      </tr>
+                    </table>
+                    {% endif %}
+
+                    <!-- Read more -->
+                    {% if it.url %}
+                    <div style="margin-top:12px;">
+                      <a href="{{ it.url }}" style="display:inline-block;font-size:13px;font-weight:700;color:#c2591b;text-decoration:none;">
+                        Read full story &rarr;
+                      </a>
+                    </div>
+                    {% endif %}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+
+          <!-- Closer & Footer -->
+          <tr>
+            <td style="padding:24px 28px 28px;">
+              {% if b.closer %}
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;">
+                <tr>
+                  <td style="background-color:#f6f3ec;border-radius:8px;padding:14px 18px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.55;font-style:italic;color:#2c313c;">
+                    {{ b.closer }}
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #e4dfd5;padding-top:16px;">
+                <tr>
+                  <td style="font-size:12px;line-height:1.5;color:#7a8291;">
+                    Sent daily by <strong style="color:#151922;">HOOK BRIEF</strong>.
+                    You're receiving this because you subscribed.
+                  </td>
+                  <td align="right" style="font-size:12px;white-space:nowrap;">
+                    <a href="%%UNSUB%%" style="color:#7a8291;text-decoration:underline;">Unsubscribe</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
