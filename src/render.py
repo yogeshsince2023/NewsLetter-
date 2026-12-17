@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime
+import os
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 _env = Environment(loader=FileSystemLoader("templates"), autoescape=select_autoescape(["html", "j2"]))
 
 
 def render(brief: dict, date: str) -> str:
-    return _env.get_template("email.html.j2").render(b=brief, date=date)
+    return _env.get_template("email.html.j2").render(
+        b=brief,
+        date=date,
+        subscribe_url=os.environ.get("SUBSCRIBE_URL", "").strip(),
+    )

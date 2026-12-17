@@ -31,7 +31,7 @@ Return ONLY JSON:
  "closer": "<one witty sentence to end the email>"}
 
 Rules: Score each candidate 1-10 for real-world impact and reader interest; include ONLY stories \
-rated 7 or higher (2-3 best per section), ordered highest rating first, and skip weak sections. \
+rated 6 or higher (3-5 best per section), ordered highest rating first, and skip weak sections. \
 Items with source type newsletter may contain several stories: pick the best one and place it in \
 the section that fits. Bad news is fine, report it plainly; do not sensationalise. Never invent \
 numbers, quotes or names."""
@@ -86,7 +86,7 @@ def fallback_brief(items: list[Item]) -> dict:
     """No LLM available: top-ranked excerpts only."""
     secs = []
     for key, title in SECTIONS.items():
-        its = sorted((i for i in items if i.section == key), key=_fallback_score, reverse=True)[:3]
+        its = sorted((i for i in items if i.section == key), key=_fallback_score, reverse=True)[:5]
         if its:
             secs.append({"key": key, "title": title, "items": [
                 {"headline": i.title, "hook": "", "body": i.text[:240], "why": "", "mood": "neutral",

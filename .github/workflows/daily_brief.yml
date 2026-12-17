@@ -25,6 +25,7 @@ jobs:
           EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
           NEWSLETTER_LABEL: ${{ vars.NEWSLETTER_LABEL }}
           SUBSCRIBERS_CSV_URL: ${{ secrets.SUBSCRIBERS_CSV_URL }}
+          SUBSCRIBE_URL: ${{ vars.SUBSCRIBE_URL }}
           UNSUBSCRIBE_URL: ${{ vars.UNSUBSCRIBE_URL }}
         run: python main.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
       - name: Save history
