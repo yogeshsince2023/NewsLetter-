@@ -45,6 +45,8 @@ def _payload(items: list[Item]) -> str:
 
 def parse_brief(raw: str, items: list[Item]) -> dict:
     """Validate model JSON against our items; drop unknown ids."""
+    if "</think>" in raw:
+        raw = raw.split("</think>", 1)[1]
     data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
     by_id = {i.id: i for i in items}
     seen, sections = set(), []
@@ -92,7 +94,7 @@ def _chat_complete(messages: list[dict[str, str]]) -> str:
             f"{base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             json={"model": model, "temperature": 0.7, "messages": messages},
-            timeout=120,
+            timeout=300,
         )
         r.raise_for_status()
         return r.json()["choices"][0]["message"]["content"]
