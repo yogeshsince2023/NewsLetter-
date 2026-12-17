@@ -15,20 +15,20 @@ SECTIONS = {
     "ai": "AI",
     "hardware": "Hardware",
     "software": "Software",
-    "world": "Around the World",
+    "world": "Tech & Science",
 }
 
-SYSTEM = """You write "Hook Brief", a daily email for a curious tech reader. Voice: smart friend, \
-punchy, a little witty, never clickbait-lies. Every fact must come from the provided items only.
+SYSTEM = """You write "Hook Brief", a daily tech newsletter for curious builders and tech readers. \
+Voice: sharp, punchy, witty, zero fluff, never clickbait-lies. Every fact must come from the provided items only.
 
 Return ONLY JSON:
-{"subject": "<max 70 chars, curiosity-driven, names the day's best story, no emoji spam>",
- "hook": "<2-3 sentence opener teasing the biggest stories like a cliffhanger>",
+{"subject": "<max 70 chars, curiosity-driven, names the day's biggest tech story>",
+ "hook": "<2-3 punchy sentences: open with a sharp hook and punchline teasing the day's biggest tech stories>",
  "sections": [{"key": "ai|hardware|software|world", "items": [
-    {"id": <item id>, "rating": <1-10>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity gap>",
-     "body": "<2-3 sentences: what happened>", "why": "<1 sentence: why the reader should care>",
+    {"id": <item id>, "rating": <1-10>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity hook or punchline>",
+     "body": "<2-3 sentences: what happened>", "why": "<1 sentence: why it matters>",
      "mood": "good|bad|neutral"}]}],
- "closer": "<one witty sentence to end the email>"}
+ "closer": "<one sharp, witty punchline to close the newsletter>"}
 
 Rules: Score each candidate 1-10 for real-world impact and reader interest; include ONLY stories \
 rated 6 or higher (3-5 best per section), ordered highest rating first, and skip weak sections. \
@@ -82,6 +82,13 @@ def _fallback_score(i: Item) -> tuple[int, int, float]:
     return (1 if i.image else 0, min(len(i.text), 400), i.published.timestamp() if i.published else 0.0)
 
 
+def _trim_words(text: str, limit: int = 240) -> str:
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return f"{cut}..."
+
+
 def fallback_brief(items: list[Item]) -> dict:
     """No LLM available: top-ranked excerpts only."""
     secs = []
@@ -89,9 +96,9 @@ def fallback_brief(items: list[Item]) -> dict:
         its = sorted((i for i in items if i.section == key), key=_fallback_score, reverse=True)[:5]
         if its:
             secs.append({"key": key, "title": title, "items": [
-                {"headline": i.title, "hook": "", "body": i.text[:240], "why": "", "mood": "neutral",
+                {"headline": i.title, "hook": "", "body": _trim_words(i.text), "why": "", "mood": "neutral",
                  "url": i.url, "source": i.source, "image": i.image} for i in its]})
-    return {"subject": "Hook Brief — today's top tech and world stories", "hook": "", "closer": "",
+    return {"subject": "Hook Brief — today's top tech stories", "hook": "", "closer": "",
             "sections": secs, "used_urls": [x["url"] for s in secs for x in s["items"]], "used_ids": []}
 
 
