@@ -25,15 +25,16 @@ Return ONLY JSON:
 {"subject": "<max 70 chars, curiosity-driven, names the day's best story, no emoji spam>",
  "hook": "<2-3 sentence opener teasing the biggest stories like a cliffhanger>",
  "sections": [{"key": "ai|hardware|software|world", "items": [
-    {"id": <item id>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity gap>",
+    {"id": <item id>, "rating": <1-10>, "headline": "<max 90 chars, vivid>", "hook": "<one-line curiosity gap>",
      "body": "<2-3 sentences: what happened>", "why": "<1 sentence: why the reader should care>",
      "mood": "good|bad|neutral"}]}],
  "closer": "<one witty sentence to end the email>"}
 
-Rules: 2-4 items per section, skip sections with nothing good. Pick the most important/interesting, \
-not the most numerous. Items with source type newsletter may contain several stories: pick the best \
-one and place it in the section that fits. Bad news is fine, report it plainly; do not sensationalise. \
-Never invent numbers, quotes or names."""
+Rules: Score each candidate 1-10 for real-world impact and reader interest; include ONLY stories \
+rated 7 or higher (2-3 best per section), ordered highest rating first, and skip weak sections. \
+Items with source type newsletter may contain several stories: pick the best one and place it in \
+the section that fits. Bad news is fine, report it plainly; do not sensationalise. Never invent \
+numbers, quotes or names."""
 
 
 def _payload(items: list[Item]) -> str:
@@ -60,9 +61,14 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
                 continue
             seen.add(src.id)
             mood = it.get("mood") if it.get("mood") in ("good", "bad", "neutral") else "neutral"
+            try:
+                rating = max(1, min(10, int(it.get("rating", 7))))
+            except (TypeError, ValueError):
+                rating = 7
             out.append({**{k: str(it.get(k, "")) for k in ("headline", "hook", "body", "why")},
-                        "mood": mood, "url": src.url, "source": src.source})
+                        "mood": mood, "rating": rating, "url": src.url, "source": src.source, "image": src.image})
         if out:
+            out.sort(key=lambda x: x["rating"], reverse=True)
             sections.append({"key": s["key"], "title": SECTIONS[s["key"]], "items": out})
     if not sections:
         raise ValueError("model returned no usable stories")
@@ -72,15 +78,19 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
             "used_ids": sorted(seen)}
 
 
+def _fallback_score(i: Item) -> tuple[int, int, float]:
+    return (1 if i.image else 0, min(len(i.text), 400), i.published.timestamp() if i.published else 0.0)
+
+
 def fallback_brief(items: list[Item]) -> dict:
-    """No LLM available: excerpts only."""
+    """No LLM available: top-ranked excerpts only."""
     secs = []
     for key, title in SECTIONS.items():
-        its = [i for i in items if i.section == key][:3]
+        its = sorted((i for i in items if i.section == key), key=_fallback_score, reverse=True)[:3]
         if its:
             secs.append({"key": key, "title": title, "items": [
                 {"headline": i.title, "hook": "", "body": i.text[:240], "why": "", "mood": "neutral",
-                 "url": i.url, "source": i.source} for i in its]})
+                 "url": i.url, "source": i.source, "image": i.image} for i in its]})
     return {"subject": "Hook Brief — today's top tech and world stories", "hook": "", "closer": "",
             "sections": secs, "used_urls": [x["url"] for s in secs for x in s["items"]], "used_ids": []}
 

@@ -30,11 +30,32 @@ class Item:
     text: str
     published: datetime | None = None
     imap_uid: bytes | None = None
+    image: str = ""
 
 
 def _clean(html: str, limit: int) -> str:
     text = BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)
     return re.sub(r"\s+", " ", text)[:limit]
+
+
+def _extract_image(entry, raw_html: str) -> str:
+    """Best-effort article image URL from RSS media tags or HTML <img>."""
+    for key in ("media_content", "media_thumbnail"):
+        for m in entry.get(key) or []:
+            u = (m.get("url") or "").strip()
+            if u.startswith(("http://", "https://")):
+                return u
+    for enc in entry.get("enclosures") or []:
+        if str(enc.get("type", "")).startswith("image/"):
+            u = (enc.get("href") or enc.get("url") or "").strip()
+            if u.startswith(("http://", "https://")):
+                return u
+    if raw_html:
+        for img in BeautifulSoup(raw_html, "html.parser").find_all("img", src=True):
+            u = img["src"].strip()
+            if u.startswith(("http://", "https://")) and img.get("width") != "1" and img.get("height") != "1":
+                return u
+    return ""
 
 
 def collect_rss(cfg: dict) -> list[Item]:
@@ -58,7 +79,7 @@ def collect_rss(cfg: dict) -> list[Item]:
             if pub < cutoff or not e.get("link") or not e.get("title"):
                 continue
             body = e.get("summary") or (e.get("content") or [{}])[0].get("value", "")
-            items.append(Item(0, e.title.strip(), e.link, f["name"], f["section"], _clean(body, 400), pub))
+            items.append(Item(0, e.title.strip(), e.link, f["name"], f["section"], _clean(body, 400), pub, image=_extract_image(e, body)))
             n += 1
             if n >= s["max_items_per_feed"]:
                 break
