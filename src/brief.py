@@ -110,7 +110,7 @@ def _chat_complete(messages: list[dict[str, str]]) -> str:
         r = requests.post(
             f"{base_url.rstrip('/')}/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-            json={"model": model, "temperature": 0.7, "messages": messages},
+            json={"model": model, "temperature": 0.7, "response_format": {"type": "json_object"}, "messages": messages},
             timeout=300,
         )
         r.raise_for_status()
@@ -120,7 +120,12 @@ def _chat_complete(messages: list[dict[str, str]]) -> str:
     if not key:
         raise RuntimeError("GROQ_API_KEY missing")
     client = Groq(api_key=key)
-    r = client.chat.completions.create(model=model, temperature=0.7, messages=messages)
+    r = client.chat.completions.create(
+        model=model,
+        temperature=0.7,
+        response_format={"type": "json_object"},
+        messages=messages,
+    )
     return r.choices[0].message.content
 
 
