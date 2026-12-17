@@ -39,7 +39,7 @@ numbers, quotes or names."""
 
 def _payload(items: list[Item]) -> str:
     return json.dumps(
-        [{"id": i.id, "section": i.section, "source": i.source, "title": i.title, "text": i.text[:1200 if i.section == "newsletter" else 400]} for i in items],
+        [{"id": i.id, "section": i.section, "source": i.source, "title": i.title, "text": i.text[:1000 if i.section == "newsletter" else 280]} for i in items[:30]],
         ensure_ascii=False,
     )
 
@@ -123,6 +123,8 @@ def _chat_complete(messages: list[dict[str, str]]) -> str:
     r = client.chat.completions.create(
         model=model,
         temperature=0.7,
+        reasoning_effort="low",
+        max_completion_tokens=4096,
         response_format={"type": "json_object"},
         messages=messages,
     )
