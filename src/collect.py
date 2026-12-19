@@ -132,7 +132,7 @@ def collect_newsletters(max_age_hours: int) -> list[Item]:
     items: list[Item] = []
     cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
     try:
-        with imaplib.IMAP4_SSL("imap.gmail.com") as M:
+        with imaplib.IMAP4_SSL("imap.gmail.com", timeout=15) as M:
             M.login(user, pw)
             if M.select(f'"{label}"', readonly=True)[0] != "OK":
                 log.warning("Gmail label unavailable via IMAP. Using RSS only.")
@@ -162,7 +162,7 @@ def mark_read(uids: list[bytes]) -> None:
     if not uids or not label:
         return
     try:
-        with imaplib.IMAP4_SSL("imap.gmail.com") as M:
+        with imaplib.IMAP4_SSL("imap.gmail.com", timeout=15) as M:
             M.login(os.environ["EMAIL_SENDER"], os.environ["EMAIL_PASSWORD"])
             if M.select(f'"{label}"')[0] != "OK":
                 return
