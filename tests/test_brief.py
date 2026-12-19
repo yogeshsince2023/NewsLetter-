@@ -221,3 +221,15 @@ def test_webp_is_emailed_as_jpeg(monkeypatch):
     images = photos.prepare(b, {"news.site"}, preview=False)
     mime, data = images["feature-0@hookbrief"]
     assert mime == "image/jpeg" and Image.open(BytesIO(data)).format == "JPEG"
+
+
+def test_interview_preserves_the_publishers_qualification():
+    item = Item(0, "Investor on why one AI forecast is overstated", "https://news.example/ai",
+                "News", "ai", "The investor questions one prediction.")
+    raw = json.dumps({"subject": "There is no risk", "hook": "Everything is safe",
+                      "sections": [{"key": "ai", "items": [
+                          {"id": 0, "headline": "No risks", "body": "All risks dismissed"}]}]})
+    result = parse_brief(raw, [item])
+    assert result["subject"] == item.title
+    assert result["sections"][0]["items"][0]["body"] == item.text
+    assert not result["hook"]

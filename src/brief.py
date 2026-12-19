@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from itertools import zip_longest
 
 import requests
@@ -13,6 +14,7 @@ from src.collect import Item, PROMOTION
 
 log = logging.getLogger(__name__)
 TARGET = 10
+ATTRIBUTED = re.compile(r"\b(?:says?|claims?|reportedly|alleges?|interview|on why|denies|according to)\b", re.I)
 SECTIONS = {
     "ai": "AI",
     "hardware": "Hardware",
@@ -35,7 +37,7 @@ Return ONLY JSON:
  "sections": [{"key": "ai|hardware|software|world", "items": [
     {"id": <item id>, "rating": <1-10>, "headline": "<max 75 chars, active verb, concrete stakes>", "hook": "<for each section lead, a surprising fact or question answered by the body, max 15 words>",
      "body": "<what changed, 2 sentences for section leads, 1 for others>", "why": "<one specific consequence for readers or empty string if unclear>",
-     "link_text": "<short specific invitation to read the source, no promises of video or extras>", "mood": "good|bad|neutral"}]}],
+     "mood": "good|bad|neutral"}]}],
  "closer": "<invite a reply with one specific choice or tradeoff from the stories>"}
 
 Rules: Aim for 10 different stories across all four sections when available. Use the supplied \
@@ -103,9 +105,15 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
                 rating = max(1, min(10, int(it.get("rating", 7))))
             except (TypeError, ValueError):
                 rating = 7
-            out.append({**{k: str(it.get(k) or "") for k in ("headline", "hook", "body", "why")},
-                        "link_text": (str(it.get("link_text") or "").strip() + " · " + src.source) if it.get("link_text") else "",
-                        "mood": mood, "rating": rating, "url": src.url, "source": src.source, "image": src.image})
+            story = {k: str(it.get(k) or "").strip() for k in ("headline", "hook", "body", "why")}
+            # Keep qualifications in concise publisher headlines and attributed statements.
+            if src.section in SECTIONS and src.url:
+                if 15 <= len(src.title) <= 130:
+                    story["headline"] = src.title
+                if ATTRIBUTED.search(src.title) and src.text:
+                    story.update(headline=src.title, body=_trim_words(src.text), hook="", why="")
+            out.append({**story, "id": src.id, "mood": mood, "rating": rating,
+                        "url": src.url, "source": src.source, "image": src.image})
     sections = []
     for key, out in groups.items():
         if out:
@@ -113,7 +121,14 @@ def parse_brief(raw: str, items: list[Item]) -> dict:
             sections.append({"key": key, "title": SECTIONS[key], "items": out})
     if not sections:
         raise ValueError("model returned no usable stories")
-    return {"subject": str(data.get("subject") or "")[:90], "hook": str(data.get("hook") or ""),
+    lead = by_id[sections[0]["items"][0]["id"]]
+    subject = str(data.get("subject") or "")[:90]
+    hook = str(data.get("hook") or "")
+    if lead.section in SECTIONS and lead.url and 15 <= len(lead.title) <= 130:
+        subject = lead.title
+        if ATTRIBUTED.search(lead.title):
+            hook = ""
+    return {"subject": subject, "hook": hook,
             "question": str(data.get("question") or "").strip(), "answer": str(data.get("answer") or "").strip(),
             "closer": str(data.get("closer") or "").strip() or "Which story should we follow up on? Hit reply and tell us why.", "sections": sections,
             "used_urls": [x["url"] for s in sections for x in s["items"] if x["url"]],
