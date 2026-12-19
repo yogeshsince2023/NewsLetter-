@@ -1,18 +1,25 @@
 name: Hook Brief
 on:
   schedule:
-    - cron: "17 2 * * *"   # 07:47 IST (off-peak minute to avoid :00/:30 GitHub cron delays)
+    - cron: "27 1 * * *"   # 06:57 IST, allow for GitHub scheduling lag
+    - cron: "17 2 * * *"   # 07:47 IST backup
   workflow_dispatch:
     inputs:
       dry_run: {description: "Dry run", type: choice, default: "false", options: ["false", "true"]}
+      morning: {description: "Enforce morning delivery window", type: boolean, default: false}
+concurrency:
+  group: hook-brief-delivery
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
   brief:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with: {python-version: "3.11", cache: pip}
       - run: pip install -r requirements.txt
@@ -27,8 +34,9 @@ jobs:
           SUBSCRIBERS_CSV_URL: ${{ secrets.SUBSCRIBERS_CSV_URL }}
           SUBSCRIBE_URL: ${{ vars.SUBSCRIBE_URL }}
           UNSUBSCRIBE_URL: ${{ vars.UNSUBSCRIBE_URL }}
-        run: python main.py ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+        run: python main.py ${{ inputs.dry_run == 'true' && '--dry-run' || '' }} ${{ (github.event_name == 'schedule' || inputs.morning) && '--morning' || '' }}
       - name: Save history
+        if: inputs.dry_run != 'true'
         run: |
           git config user.name "Hook Brief Bot"; git config user.email "actions@github.com"
           git add data/sent.json 2>/dev/null || true

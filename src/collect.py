@@ -19,6 +19,12 @@ from bs4 import BeautifulSoup
 
 log = logging.getLogger(__name__)
 UA = {"User-Agent": "HookBrief/1.0"}
+PROMOTION = re.compile(
+    r"\b(?:promo(?:tional)?[ -]codes?|coupons?|discount codes?|best .{0,35}deals|"
+    r"limited.time (?:offers?|deals?|bundles?)|sponsored|save \$\d|buying guide)|"
+    r"\d+% off\b|/[^/]*-promotion/|^(?:the )?best .{0,70}(?:bundles|\(20\d\d\))",
+    re.I,
+)
 
 
 @dataclass
@@ -85,6 +91,8 @@ def collect_rss(cfg: dict) -> list[Item]:
             pub = datetime(*t[:6], tzinfo=timezone.utc)
             if pub < cutoff or not e.get("link") or not e.get("title"):
                 continue
+            if PROMOTION.search(e.title) or PROMOTION.search(e.link):
+                continue
             body = e.get("summary") or (e.get("content") or [{}])[0].get("value", "")
             items.append(Item(0, e.title.strip(), e.link, f["name"], f["section"], _clean(body, 400), pub, image=_extract_image(e, body)))
             n += 1
@@ -126,10 +134,12 @@ def collect_newsletters(max_age_hours: int) -> list[Item]:
     try:
         with imaplib.IMAP4_SSL("imap.gmail.com") as M:
             M.login(user, pw)
-            M.select(f'"{label}"', readonly=True)
-            _, data = M.search(None, "UNSEEN")
+            if M.select(f'"{label}"', readonly=True)[0] != "OK":
+                log.warning("Gmail label unavailable via IMAP. Using RSS only.")
+                return []
+            _, data = M.uid("search", None, "UNSEEN")
             for uid in data[0].split()[-15:]:
-                _, d = M.fetch(uid, "(BODY.PEEK[])")
+                _, d = M.uid("fetch", uid, "(BODY.PEEK[])")
                 msg = email.message_from_bytes(d[0][1])
                 try:
                     pub = parsedate_to_datetime(msg["Date"]).astimezone(timezone.utc)
@@ -154,9 +164,10 @@ def mark_read(uids: list[bytes]) -> None:
     try:
         with imaplib.IMAP4_SSL("imap.gmail.com") as M:
             M.login(os.environ["EMAIL_SENDER"], os.environ["EMAIL_PASSWORD"])
-            M.select(f'"{label}"')
+            if M.select(f'"{label}"')[0] != "OK":
+                return
             for u in uids:
-                M.store(u, "+FLAGS", "\\Seen")
+                M.uid("store", u, "+FLAGS", "\\Seen")
     except Exception as exc:
         log.warning("mark_read failed: %s", exc)
 

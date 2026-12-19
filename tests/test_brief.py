@@ -169,3 +169,55 @@ def test_short_model_issue_gets_distinct_feed_stories(monkeypatch):
 def test_sparse_edition_does_not_pad_with_mail():
     mail = Item(20, "Private mail", "https://mail", "Sender", "newsletter", "private text")
     assert fallback_brief(ITEMS + [mail])["used_ids"] == [0, 1]
+
+
+def test_morning_window_and_duplicate_protection():
+    from datetime import datetime, timezone
+    from main import morning_delay, IST
+
+    def local(hour, minute):
+        return datetime(2026, 12, 19, hour, minute, tzinfo=IST)
+
+    assert morning_delay(local(6, 57), {}) == 62 * 60
+    assert morning_delay(local(7, 58), {}) == 60
+    assert morning_delay(local(8, 0), {}) == 0
+    assert morning_delay(local(8, 30), {}) is None
+    assert morning_delay(datetime(2026, 12, 19, 7, 58, 51, tzinfo=timezone.utc), {}) is None
+    assert morning_delay(local(8, 5), {"url": "2026-12-19T02:30:01+00:00"}) is None
+    assert morning_delay(local(8, 5), {"url": "2026-12-18T02:30:01+00:00"}) == 0
+
+
+def test_model_cannot_collapse_four_feeds_into_one_section():
+    from src import brief
+
+    items = [Item(n, f"Story {n}", f"https://news/{n}", "News", key, "content")
+             for n, key in enumerate(list(brief.SECTIONS) * 3)]
+    raw = json.dumps({"sections": [{"key": "hardware", "items": [
+        {"id": i.id, "headline": i.title, "body": i.text} for i in items]}]})
+    b = brief._complete(parse_brief(raw, items), items)
+    assert [s["key"] for s in b["sections"]] == list(brief.SECTIONS)
+    assert len(b["used_ids"]) == len(b["used_urls"]) == 10
+
+
+def test_promotions_excluded_even_when_news_is_sparse():
+    promotions = [
+        Item(2, "Vevor promo codes", "https://news/2", "Wired", "world", "ad"),
+        Item(3, "Verizon bundle", "https://news/verizon-december-promotion/", "Wired", "world", "ad"),
+        Item(4, "DAZN coupon", "https://news/4", "Wired", "world", "ad"),
+    ]
+    assert fallback_brief(ITEMS + promotions)["used_ids"] == [0, 1]
+
+
+def test_webp_is_emailed_as_jpeg(monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    from src import photos
+
+    raw = BytesIO()
+    Image.new("RGB", (440, 200)).save(raw, format="WEBP")
+    monkeypatch.setattr(photos, "_read", lambda *args: raw.getvalue())
+    b = fallback_brief([Item(1, "Story", "https://news.site/", "Site", "ai",
+                             "Text", image="https://news.site/photo.webp")])
+    images = photos.prepare(b, {"news.site"}, preview=False)
+    mime, data = images["feature-0@hookbrief"]
+    assert mime == "image/jpeg" and Image.open(BytesIO(data)).format == "JPEG"

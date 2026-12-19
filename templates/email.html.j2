@@ -42,6 +42,13 @@
           {% if b.hook %}
             <p style="margin:20px 0 0;font:18px/1.5 Georgia,serif">{{ b.hook }}</p>
           {% endif %}
+            {% if quiz %}
+              <div style="margin-top:28px;padding:20px 22px;border-radius:9px;border:1px solid #97afe4;background:#eef5ff;color:#11213c">
+                <div style="{{ label }}color:#214fc1">Take a guess</div>
+                <p style="margin:7px 0;font:bold 21px/1.3 Georgia,serif">{{ b.question }}</p>
+                <div style="font-size:14px;color:#354968">Answer at the end &darr;</div>
+              </div>
+            {% endif %}
           {% for s in sections %}
             {% set it = s['items'][0] %}
             <div style="margin-top:{{ 24 if loop.first else 32 }}px;{% if not loop.first %}border-top:2px solid #11213c;padding-top:26px{% endif %}">
@@ -64,13 +71,6 @@
               {% endif %}
               {{ source(it) }}
             </div>
-            {% if loop.first and quiz %}
-              <div style="margin-top:28px;padding:20px 22px;border-radius:9px;background:#11213c;color:white">
-                <div style="{{ label }}color:#ffdf68">Take a guess</div>
-                <p style="margin:7px 0;font:bold 21px/1.3 Georgia,serif">{{ b.question }}</p>
-                <div style="font-size:14px;color:#d2e0ff">Answer at the end &darr;</div>
-              </div>
-            {% endif %}
           {% endfor %}
           {% if stories|length > sections|length %}
             <h2 style="margin:30px 0 0;border-top:2px solid #11213c;padding-top:20px;font:bold 28px Georgia,serif">Quick hits</h2>

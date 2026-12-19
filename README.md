@@ -20,7 +20,7 @@ publisher’s social preview metadata if needed. This requires no image API key.
 The runner logs how many photos loaded. Dry runs embed them in the local HTML.
 Sent emails include inline MIME images shared by the HTML via Content-ID.
 
-Only direct HTTPS JPEG and PNG images from configured publishers and the CDN
+Only direct HTTPS JPEG, PNG and WebP images from configured publishers and the CDN
 hosts in `src/photos.py` are accepted. Images over 2 MB or 16 megapixels,
 smaller than 400 × 180, or unavailable are skipped. The story stays readable
 without a photo. Check image reuse permissions before public distribution.
@@ -43,3 +43,21 @@ Newsletters: Gmail filter -> label `brief-inbox`, IMAP enabled.
    Google Forms accepted a cross-origin submission.
 
 Gmail limit: ~500 mails/day. Beyond that use a real sender (Brevo, Resend).
+
+## Morning delivery
+
+GitHub requests runs at 06:57 and 07:47 IST to allow for queue delays. The
+first runner waits until 07:59 to prepare fresh stories and sends from 08:00.
+If both triggers arrive after 08:29 IST, the issue is skipped. Early runs may
+use up to 62 minutes of idle runner time. Workflows run one at a time and
+check out the latest history so a later trigger skips a successful issue.
+The history check depends on the send and subsequent history push succeeding.
+
+An independent Windows Task Scheduler trigger can dispatch the same morning job
+at 07:58 IST with an authenticated GitHub CLI on a signed-in machine.
+
+`gh workflow run daily_brief.yml --ref main -f morning=true -f dry_run=false`
+
+Manual runs without the morning option still run immediately. Choose dry run
+to test without delivering email. Automatic runs preserve the existing
+recipient list. Label incoming newsletters with `brief-inbox` to include them.

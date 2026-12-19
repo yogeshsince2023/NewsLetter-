@@ -63,11 +63,18 @@ def _photo(story: dict, publishers: set[str], used: set[str]) -> tuple[str, byte
             data = _read(url, "image/", MAX_BYTES + 1)
             if not data or len(data) > MAX_BYTES:
                 continue
-            with Image.open(BytesIO(data), formats=("JPEG", "PNG")) as pic:
+            with Image.open(BytesIO(data), formats=("JPEG", "PNG", "WEBP")) as pic:
                 if pic.width < 400 or pic.height < 180 or pic.width * pic.height > 16000000:
                     continue
                 mime = Image.MIME[pic.format]
                 pic.load()
+                if pic.format == "WEBP":
+                    # Send JPEG for mail readers without WebP support.
+                    converted = BytesIO()
+                    pic.convert("RGB").save(converted, format="JPEG", quality=86)
+                    mime, data = "image/jpeg", converted.getvalue()
+                    if len(data) > MAX_BYTES:
+                        continue
             used.add(url)
             return mime, data
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
