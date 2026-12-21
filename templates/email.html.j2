@@ -42,6 +42,14 @@
           {% if b.hook %}
             <p style="margin:20px 0 0;font:18px/1.5 Georgia,serif">{{ b.hook }}</p>
           {% endif %}
+          {% if sections %}
+            <div style="margin-top:18px;padding:12px 16px;background:#f7f9fc;border:1px solid #d7dfe8;border-radius:8px;font:13.5px/1.6 Arial,sans-serif;color:#273852">
+              <div style="{{ label }}margin-bottom:4px">In today's issue</div>
+              {% for s in sections %}
+                <div><strong style="color:{{ blue }}">{{ '%02d'|format(loop.index) }}</strong> &nbsp;{{ s['items'][0].headline }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
             {% if quiz %}
               <div style="margin-top:28px;padding:20px 22px;border-radius:9px;border:1px solid #97afe4;background:#eef5ff;color:#11213c">
                 <div style="{{ label }}color:#214fc1">Take a guess</div>
@@ -93,7 +101,7 @@
           {% endif %}
           {% if b.closer %}<p style="margin:24px 0 0;font:italic 20px/1.45 Georgia,serif">{{ b.closer }}</p>{% endif %}
           <div style="margin-top:28px;border-top:2px solid #11213c;padding-top:16px;color:#52627a;font:13px/1.8 Arial,sans-serif">
-            <strong>HOOK BRIEF</strong> &nbsp;&middot;&nbsp; Daily at 8 AM IST<br>
+            <strong>HOOK BRIEF</strong> &nbsp;&middot;&nbsp; Daily at 8 AM IST{% if subscribe_url %} &nbsp;&middot;&nbsp; Enjoyed this? <a href="{{ subscribe_url }}" style="color:{{ blue }}">Share with a friend</a>{% endif %}<br>
             {% if subscribe_url %}<a href="{{ subscribe_url }}" style="color:{{ blue }}">Subscribe</a>{% endif %}
             {% if unsubscribe_url %} &nbsp; <a href="{{ unsubscribe_url }}" style="color:#52627a">Unsubscribe</a>{% endif %}
           </div>
