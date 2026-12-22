@@ -162,7 +162,7 @@ def test_short_model_issue_gets_distinct_feed_stories(monkeypatch):
     for result in (brief.write_brief(items), brief.fallback_brief(items)):
         assert len(result["sections"]) == 4
         assert len(result["used_ids"]) == len(set(result["used_urls"])) == brief.TARGET
-        assert sum(len(s["items"]) for s in result["sections"]) == 10
+        assert sum(len(s["items"]) for s in result["sections"]) == brief.TARGET
         assert 20 not in result["used_ids"]
 
 
