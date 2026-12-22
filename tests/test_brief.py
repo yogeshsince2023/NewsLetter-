@@ -161,7 +161,7 @@ def test_short_model_issue_gets_distinct_feed_stories(monkeypatch):
         {"key": "ai", "items": [{"id": 0, "headline": "Lead", "body": "Lead copy"}]}]}))
     for result in (brief.write_brief(items), brief.fallback_brief(items)):
         assert len(result["sections"]) == 4
-        assert len(result["used_ids"]) == len(set(result["used_urls"])) == 10
+        assert len(result["used_ids"]) == len(set(result["used_urls"])) == brief.TARGET
         assert sum(len(s["items"]) for s in result["sections"]) == 10
         assert 20 not in result["used_ids"]
 
@@ -196,7 +196,7 @@ def test_model_cannot_collapse_four_feeds_into_one_section():
         {"id": i.id, "headline": i.title, "body": i.text} for i in items]}]})
     b = brief._complete(parse_brief(raw, items), items)
     assert [s["key"] for s in b["sections"]] == list(brief.SECTIONS)
-    assert len(b["used_ids"]) == len(b["used_urls"]) == 10
+    assert len(b["used_ids"]) == len(b["used_urls"]) == min(brief.TARGET, len(items))
 
 
 def test_promotions_excluded_even_when_news_is_sparse():

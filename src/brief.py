@@ -13,13 +13,13 @@ from groq import Groq
 from src.collect import Item, PROMOTION
 
 log = logging.getLogger(__name__)
-TARGET = 10
+TARGET = 14
 ATTRIBUTED = re.compile(r"\b(?:says?|claims?|reportedly|alleges?|interview|on why|denies|according to)\b", re.I)
 SECTIONS = {
     "ai": "AI",
     "hardware": "Hardware",
     "software": "Software",
-    "world": "Tech & Science",
+    "world": "Tech & Culture",
 }
 
 SYSTEM = """You write "Hook Brief", a daily tech newsletter for curious builders and tech readers. \
@@ -40,9 +40,10 @@ Return ONLY JSON:
      "mood": "good|bad|neutral"}]}],
  "closer": "<invite a reply with one specific choice or tradeoff from the stories>"}
 
-Rules: Aim for 10 different stories across all four sections when available. Use the supplied \
-section for each RSS item. Never include shopping promotions. Choose one strong \
-feature per section plus shorter reads, ordered highest rating first. Skip duplicates. \
+Rules: Aim for 14 different stories across all four sections when available (1 strong feature \
+plus 2-3 shorter reads per section, ordered highest rating first). Prioritize breaking news, \
+major launches, and surprising or viral tech/AI stories over routine tutorials or minor updates. \
+Use the supplied section for each RSS item. Never include shopping promotions. Skip duplicates. \
 Lead with the subject story. Prefer a photo when stories are equally strong. Cover each event once. \
 Preserve the most recent outcome in the source title, including reversals and corrections. \
 Never infer motives or add political context. Do not turn a headline into a yes/no question. \
@@ -68,6 +69,8 @@ def _balanced(items: list[Item]) -> list[Item]:
         titles.add(title)
         urls.add(url)
         groups.setdefault(item.section, []).append(item)
+    for bucket in groups.values():
+        bucket.sort(key=lambda x: x.published.timestamp() if x.published else 0.0, reverse=True)
     return [i for row in zip_longest(*groups.values()) for i in row if i]
 
 

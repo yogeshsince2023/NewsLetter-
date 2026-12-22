@@ -1,17 +1,18 @@
 settings:
-  max_age_hours: 36
+  max_age_hours: 30
   max_items_per_feed: 8
-  max_total: 45
+  max_total: 55
 
-# section: ai | hardware | software | world (Tech & Science)
+# section: ai | hardware | software | world (Tech & Culture)
 feeds:
+  - {url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", name: "The Verge AI", section: ai}
   - {url: "https://techcrunch.com/category/artificial-intelligence/feed/", name: "TechCrunch AI", section: ai}
-  - {url: "https://huggingface.co/blog/feed.xml", name: "Hugging Face", section: ai}
+  - {url: "https://the-decoder.com/feed/", name: "The Decoder", section: ai}
   - {url: "https://www.technologyreview.com/feed/", name: "MIT Technology Review", section: ai}
   - {url: "https://www.tomshardware.com/feeds/all", name: "Tom's Hardware", section: hardware}
   - {url: "https://arstechnica.com/gadgets/feed/", name: "Ars Technica Gadgets", section: hardware}
   - {url: "https://github.blog/feed/", name: "GitHub Blog", section: software}
   - {url: "https://www.infoq.com/feed/", name: "InfoQ", section: software}
-  - {url: "https://stackoverflow.blog/feed/", name: "Stack Overflow Blog", section: software}
+  - {url: "https://futurism.com/feed", name: "Futurism", section: world}
+  - {url: "https://www.404media.co/rss/", name: "404 Media", section: world}
   - {url: "https://feeds.arstechnica.com/arstechnica/technology-lab", name: "Ars Technica Tech", section: world}
-  - {url: "https://www.wired.com/feed/category/gear/latest/rss", name: "Wired Gear", section: world}
