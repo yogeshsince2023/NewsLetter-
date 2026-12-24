@@ -1,8 +1,10 @@
 name: Hook Brief
 on:
   schedule:
-    - cron: "27 1 * * *"   # 06:57 IST, allow for GitHub scheduling lag
-    - cron: "17 2 * * *"   # 07:47 IST backup
+    # GitHub starts these 5-7 hours late here, so spread them out: whichever lands
+    # between 06:00 and 08:29 IST sends, and the rest exit at once.
+    - cron: "17 18-23 * * *"
+    - cron: "27 1 * * *"
   workflow_dispatch:
     inputs:
       dry_run: {description: "Dry run", type: choice, default: "false", options: ["false", "true"]}
@@ -40,4 +42,4 @@ jobs:
         run: |
           git config user.name "Hook Brief Bot"; git config user.email "actions@github.com"
           git add data/sent.json 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "chore: update history [skip ci]" && git push)
+          git diff --cached --quiet || (git commit -m "chore: update history [skip ci]" && git pull --rebase && git push)

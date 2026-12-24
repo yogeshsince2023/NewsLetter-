@@ -59,22 +59,27 @@ def send(html: str, subject: str, recipients: list[str],
     if not (sender and pw and recipients):
         log.error("EMAIL_SENDER, EMAIL_PASSWORD and at least one recipient are required")
         return False
-    sent = 0
+    sent = done = 0
     for attempt in range(1, 4):
-        todo = recipients[sent:]
+        todo = recipients[done:]
         try:
             with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as s:
                 s.starttls()
                 s.login(sender, pw)
                 for addr in todo:
-                    s.sendmail(sender, [addr], _build(html, subject, sender, addr, images).as_string())
-                    sent += 1
+                    try:
+                        s.sendmail(sender, [addr], _build(html, subject, sender, addr, images).as_string())
+                        sent += 1
+                    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPNotSupportedError, UnicodeError):
+                        # One bad signup must not block everyone after it. No address: Actions logs are public.
+                        log.warning("recipient %d refused, skipping", done + 1)
+                    done += 1
             break
         except smtplib.SMTPAuthenticationError:
             log.error("Gmail auth failed: use an App Password, not your login password")
             return False
         except Exception as exc:
-            log.warning("send attempt %d failed after %d/%d: %s", attempt, sent, len(recipients), exc)
+            log.warning("send attempt %d failed after %d/%d: %s", attempt, done, len(recipients), exc)
             time.sleep(2 ** attempt)
     log.info("sent %d/%d", sent, len(recipients))
     return sent > 0

@@ -233,3 +233,83 @@ def test_interview_preserves_the_publishers_qualification():
     assert result["subject"] == item.title
     assert result["sections"][0]["items"][0]["body"] == item.text
     assert not result["hook"]
+
+
+def test_refused_address_does_not_block_later_subscribers(monkeypatch):
+    import smtplib
+    from src import mailer
+
+    delivered = []
+
+    class FakeSMTP:
+        def __init__(self, *args, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def starttls(self): pass
+        def login(self, *args): pass
+        def sendmail(self, sender, to, body):
+            if to == ["bad@x.com"]:
+                raise smtplib.SMTPRecipientsRefused({to[0]: (550, b"no")})
+            if to == ["flaky@x.com"] and "flaky" not in seen:
+                seen.add("flaky")
+                raise smtplib.SMTPServerDisconnected("gone")
+            delivered.extend(to)
+
+    seen = set()
+    monkeypatch.setattr(mailer.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(mailer.time, "sleep", lambda s: None)
+    monkeypatch.setenv("EMAIL_SENDER", "me@x.com")
+    monkeypatch.setenv("EMAIL_PASSWORD", "x")
+    assert mailer.send("<p>hi</p>", "s", ["a@x.com", "bad@x.com", "flaky@x.com", "b@x.com"])
+    assert delivered == ["a@x.com", "flaky@x.com", "b@x.com"]
+    assert not mailer.send("<p>hi</p>", "s", ["bad@x.com"])
+
+
+def test_newsletter_items_never_carry_personal_links(monkeypatch):
+    from email.mime.text import MIMEText
+    from src import collect
+
+    msg = MIMEText('<p>Big story</p><a href="https://news.example/r?token=secret">Read</a>', "html")
+    msg["Subject"], msg["From"] = "Daily", "News <n@example.com>"
+
+    class FakeIMAP:
+        def __init__(self, *args, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def login(self, *args): pass
+        def select(self, *args, **kwargs): return "OK", []
+        def uid(self, command, *args):
+            return "OK", [b"7"] if command == "search" else [(b"", msg.as_bytes())]
+
+    monkeypatch.setattr(collect.imaplib, "IMAP4_SSL", FakeIMAP)
+    for key in ("NEWSLETTER_LABEL", "EMAIL_SENDER", "EMAIL_PASSWORD"):
+        monkeypatch.setenv(key, "x")
+    [item] = collect.collect_newsletters(30)
+    assert item.url == "" and "secret" not in item.text and "Big story" in item.text
+
+
+def test_dead_feed_does_not_stop_the_others(monkeypatch):
+    from email.utils import formatdate
+    from src import collect
+
+    class Response:
+        content = (f"<rss><channel><item><title>Chip news</title><link>https://ok/1</link>"
+                   f"<pubDate>{formatdate()}</pubDate></item></channel></rss>").encode()
+        def raise_for_status(self): pass
+
+    def get(url, **kwargs):
+        if "dead" in url:
+            raise OSError("down")
+        return Response()
+
+    monkeypatch.setattr(collect.requests, "get", get)
+    cfg = {"settings": {"max_age_hours": 30, "max_items_per_feed": 8},
+           "feeds": [{"url": "https://dead", "name": "D", "section": "ai"},
+                     {"url": "https://ok", "name": "O", "section": "hardware"}]}
+    assert [(i.title, i.section) for i in collect.collect_rss(cfg)] == [("Chip news", "hardware")]
+
+
+def test_wordpress_footer_is_stripped():
+    from src.collect import _clean
+    assert _clean("<p>Real news.</p><p>The post <a>Title</a> appeared first on <a>Site</a>.</p>", 400) == "Real news."
+    assert _clean("The post office reopened.", 400) == "The post office reopened."

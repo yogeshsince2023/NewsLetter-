@@ -46,9 +46,10 @@ Gmail limit: ~500 mails/day. Beyond that use a real sender (Brevo, Resend).
 
 ## Morning delivery
 
-GitHub requests runs at 06:57 and 07:47 IST to allow for queue delays. The
-first runner waits until 07:59 to prepare fresh stories and sends from 08:00.
-If both triggers arrive after 08:29 IST, the issue is skipped. Early runs may
+GitHub starts scheduled runs 5-7 hours late on this repo, so the workflow
+requests one every hour from 23:47 to 04:47 IST, plus 06:57. Runs that start
+outside 06:00-08:29 IST exit at once. The first runner inside the window waits until 07:59 to prepare fresh stories and sends from 08:00.
+If every trigger arrives after 08:29 IST, the issue is skipped. Early runs may
 use up to 62 minutes of idle runner time. Workflows run one at a time and
 check out the latest history so a later trigger skips a successful issue.
 The history check depends on the send and subsequent history push succeeding.

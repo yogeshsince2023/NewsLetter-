@@ -6,6 +6,7 @@ import imaplib
 import logging
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.header import decode_header, make_header
@@ -42,7 +43,8 @@ class Item:
 
 def _clean(html: str, limit: int) -> str:
     text = BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)
-    return re.sub(r"\s+", " ", text)[:limit]
+    text = re.sub(r"\s+", " ", text)
+    return re.sub(r" ?The post .+ appeared first on .+$", "", text)[:limit]  # WordPress feed footer
 
 
 def _extract_image(entry, raw_html: str) -> str:
@@ -71,20 +73,25 @@ def publisher_hosts(cfg_path: str = "config/feeds.yaml") -> set[str]:
     return {urlsplit(feed["url"]).hostname for feed in feeds}
 
 
+def _fetch(f: dict) -> list:
+    try:
+        r = requests.get(f["url"], headers=UA, timeout=15)
+        r.raise_for_status()
+        return feedparser.parse(r.content).entries
+    except Exception as exc:  # one dead feed must not kill the brief
+        log.warning("feed failed %s: %s", f["name"], exc)
+        return []
+
+
 def collect_rss(cfg: dict) -> list[Item]:
     s = cfg["settings"]
     cutoff = datetime.now(timezone.utc) - timedelta(hours=s["max_age_hours"])
     items: list[Item] = []
-    for f in cfg["feeds"]:
-        try:
-            r = requests.get(f["url"], headers=UA, timeout=15)
-            r.raise_for_status()
-            feed = feedparser.parse(r.content)
-        except Exception as exc:  # one dead feed must not kill the brief
-            log.warning("feed failed %s: %s", f["name"], exc)
-            continue
+    with ThreadPoolExecutor(8) as pool:
+        fetched = list(pool.map(_fetch, cfg["feeds"]))
+    for f, entries in zip(cfg["feeds"], fetched):
         n = 0
-        for e in feed.entries:
+        for e in entries:
             t = e.get("published_parsed") or e.get("updated_parsed")
             if not t:
                 continue
@@ -101,8 +108,7 @@ def collect_rss(cfg: dict) -> list[Item]:
     return items
 
 
-def _msg_text(msg) -> tuple[str, str]:
-    """Return (text, first_link) of an email message."""
+def _msg_text(msg) -> str:
     html = plain = ""
     for part in msg.walk():
         ct = part.get_content_type()
@@ -113,14 +119,7 @@ def _msg_text(msg) -> tuple[str, str]:
                 html = html or txt
             else:
                 plain = plain or txt
-    link = ""
-    if html:
-        for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
-            h = a["href"]
-            if h.startswith("http") and not re.search(r"unsubscribe|preferences|mailto", h, re.I):
-                link = h
-                break
-    return (_clean(html, 2500) if html else re.sub(r"\s+", " ", plain)[:2500]), link
+    return _clean(html, 2500) if html else re.sub(r"\s+", " ", plain)[:2500]
 
 
 def collect_newsletters(max_age_hours: int) -> list[Item]:
@@ -149,9 +148,11 @@ def collect_newsletters(max_age_hours: int) -> list[Item]:
                     continue
                 subject = str(make_header(decode_header(msg.get("Subject", "")))).strip()
                 sender = parseaddr(msg.get("From", ""))[0] or "Newsletter"
-                text, link = _msg_text(msg)
+                text = _msg_text(msg)
                 if text:
-                    items.append(Item(0, subject, link, sender, "newsletter", text, pub, uid))
+                    # No link: newsletter URLs carry the owner's personal tokens, and issues go to
+                    # subscribers while sent URLs go to a public repo.
+                    items.append(Item(0, subject, "", sender, "newsletter", text, pub, uid))
     except Exception as exc:
         log.warning("newsletter fetch failed: %s", exc)
     return items
